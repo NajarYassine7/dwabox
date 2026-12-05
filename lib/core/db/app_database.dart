@@ -1,0 +1,160 @@
+import 'package:drift/drift.dart';
+import 'package:drift_flutter/drift_flutter.dart';
+
+part 'app_database.g.dart';
+
+@DataClassName('FamilyMemberRow')
+class FamilyMembers extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().withLength(min: 1, max: 80)();
+  IntColumn get colorValue => integer().nullable()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+@DataClassName('CategoryRow')
+class Categories extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().withLength(min: 1, max: 60).unique()();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+}
+
+@DataClassName('MedicineRow')
+class Medicines extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().withLength(min: 1, max: 120)();
+  IntColumn get categoryId =>
+      integer().nullable().references(Categories, #id, onDelete: KeyAction.setNull)();
+  IntColumn get quantity => integer().withDefault(const Constant(0))();
+  DateTimeColumn get expiryDate => dateTime().nullable()();
+  IntColumn get lowStockThreshold => integer().withDefault(const Constant(3))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+@DataClassName('IntakeScheduleRow')
+class IntakeSchedules extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get memberId => integer().references(
+        FamilyMembers,
+        #id,
+        onDelete: KeyAction.cascade,
+      )();
+  IntColumn get medicineId => integer().references(
+        Medicines,
+        #id,
+        onDelete: KeyAction.cascade,
+      )();
+  /// Storage value of `IntakeSlot.name` (`matin`, `midi`, `soir`, `autre`).
+  TextColumn get slot => text().withLength(min: 1, max: 20)();
+  /// Minutes since midnight, local time.
+  IntColumn get timeMinutes => integer()();
+  /// Bitmask: Monday = 1, Tuesday = 2, ... Sunday = 64. 127 = every day.
+  IntColumn get daysOfWeek => integer().withDefault(const Constant(127))();
+  TextColumn get doseLabel => text().nullable()();
+  BoolColumn get active => boolean().withDefault(const Constant(true))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+@DataClassName('IntakeLogRow')
+class IntakeLogs extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get scheduleId => integer().references(
+        IntakeSchedules,
+        #id,
+        onDelete: KeyAction.cascade,
+      )();
+  IntColumn get medicineId => integer().references(
+        Medicines,
+        #id,
+        onDelete: KeyAction.cascade,
+      )();
+  /// `yyyy-MM-dd` in local time.
+  TextColumn get date => text().withLength(min: 10, max: 10)();
+  DateTimeColumn get takenAt => dateTime()();
+  IntColumn get quantityDelta => integer().withDefault(const Constant(1))();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+        {scheduleId, date},
+      ];
+}
+
+@DataClassName('PharmacyRow')
+class Pharmacies extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().withLength(min: 1, max: 120)();
+  TextColumn get neighborhood => text().withLength(min: 1, max: 80)();
+  TextColumn get phone => text().withLength(min: 1, max: 40)();
+  TextColumn get address => text().withLength(min: 1, max: 200)();
+  TextColumn get guardPeriod => text().withDefault(const Constant(''))();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+  BoolColumn get isSample => boolean().withDefault(const Constant(false))();
+}
+
+@DataClassName('SettingRow')
+class AppSettingsTable extends Table {
+  @override
+  String get tableName => 'app_settings';
+
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+
+  @override
+  Set<Column> get primaryKey => {key};
+}
+
+@DriftDatabase(
+  tables: [
+    FamilyMembers,
+    Categories,
+    Medicines,
+    IntakeSchedules,
+    IntakeLogs,
+    Pharmacies,
+    AppSettingsTable,
+  ],
+)
+class AppDatabase extends _$AppDatabase {
+  AppDatabase()
+      : super(
+          driftDatabase(
+            name: 'dwabox',
+            web: DriftWebOptions(
+              sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+              driftWorker: Uri.parse('drift_worker.js'),
+            ),
+          ),
+        );
+
+  AppDatabase.forTesting(super.executor);
+
+  @override
+  int get schemaVersion => 1;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) async {
+          await m.createAll();
+          await _seedCategories();
+        },
+        beforeOpen: (details) async {
+          await customStatement('PRAGMA foreign_keys = ON');
+        },
+      );
+
+  Future<void> _seedCategories() async {
+    const names = <String>[
+      'Antalgique',
+      'Antibiotique',
+      'ORL',
+      'Vitamines',
+      'Digestif',
+      'Général',
+    ];
+    for (var i = 0; i < names.length; i++) {
+      await into(categories).insert(
+        CategoriesCompanion.insert(name: names[i], sortOrder: Value(i)),
+      );
+    }
+  }
+}

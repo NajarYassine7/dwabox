@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "generatedAt": "2026-01-01T00:00:00.000Z",
+  "notice": "Jeu de données d'EXEMPLE. Aucune pharmacie réelle. Importez un fichier officiel pour des données réelles.",
+  "pharmacies": [
+    {
+      "name": "EXEMPLE — Pharmacie du Centre",
+      "neighborhood": "Centre-Ville",
+      "phone": "+212600000001",
+      "address": "EXEMPLE — 1 rue de la Démonstration",
+      "guardPeriod": "EXEMPLE — 20:00 à 08:00",
+      "isSample": true
+    },
+    {
+      "name": "EXEMPLE — Pharmacie Ennasr",
+      "neighborhood": "Hamria",
+      "phone": "+212600000002",
+      "address": "EXEMPLE — 2 avenue des Données Fictives",
+      "guardPeriod": "EXEMPLE — 24h/24",
+      "isSample": true
+    },
+    {
+      "name": "EXEMPLE — Pharmacie Ibn Sina",
+      "neighborhood": "Marjane",
+      "phone": "+212600000003",
+      "address": "EXEMPLE — 3 place du Fichier Importé",
+      "guardPeriod": "EXEMPLE — 08:00 à 20:00",
+      "isSample": true
+    },
+    {
+      "name": "EXEMPLE — Pharmacie Al Amal",
+      "neighborhood": "Centre-Ville",
+      "phone": "+212600000004",
+      "address": "EXEMPLE — 4 boulevard de l'Exemple",
+      "guardPeriod": "EXEMPLE — 20:00 à 08:00",
+      "isSample": true
+    }
+  ]
+}
