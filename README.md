@@ -54,6 +54,15 @@ flutter devices
 flutter run -d <device-id>
 ```
 
+Pour vérifier la compilation Android sans appareil :
+
+```bash
+flutter build apk --debug
+```
+
+Le premier build installe les composants SDK requis (NDK, CMake, platforms
+35/36) et peut prendre plusieurs minutes.
+
 ### Web (développement)
 
 Le web sert uniquement au développement rapide. La base SQLite utilise
