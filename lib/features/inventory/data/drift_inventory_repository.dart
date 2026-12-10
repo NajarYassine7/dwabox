@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../../core/clock/clock.dart';
 import '../../../core/db/app_database.dart';
+import '../../../core/ids.dart';
 import '../domain/inventory_models.dart';
 import '../domain/inventory_repository.dart';
 
@@ -55,6 +56,7 @@ class DriftInventoryRepository implements InventoryRepository {
               draft.expiryDate == null ? null : dateOnly(draft.expiryDate!),
             ),
             lowStockThreshold: Value(draft.lowStockThreshold.clamp(0, 9999)),
+            remoteId: Value(newRemoteId()),
           ),
         );
   }

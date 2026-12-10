@@ -1,0 +1,33 @@
+{
+  "firestore": {
+    "database": "(default)",
+    "location": "eur3",
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "auth": {
+    "providers": {
+      "emailPassword": true
+    }
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "dwabox-39476",
+          "appId": "1:493085669429:android:cf933cd8ce856d61a5d97c",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "dwabox-39476",
+          "configurations": {
+            "android": "1:493085669429:android:cf933cd8ce856d61a5d97c",
+            "web": "1:493085669429:web:0d93b682b78a0ef2a5d97c"
+          }
+        }
+      }
+    }
+  }
+}

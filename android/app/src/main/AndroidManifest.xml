@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Firebase Authentication and Cloud Firestore synchronisation. The app
+         stays usable offline thanks to the local Drift cache. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="dwabox"
+        android:label="DwaBox"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

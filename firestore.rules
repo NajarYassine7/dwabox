@@ -1,0 +1,149 @@
+rules_version = '2';
+
+// DwaBox security model
+// ---------------------
+// * users/{uid}                      : private profile, points to a household
+// * households/{hid}                 : household metadata + 6-character join code
+// * households/{hid}/members/{uid}   : authoritative role (admin/member/viewer)
+// * households/{hid}/medicines       : shared medicine cabinet   (admin writes)
+// * households/{hid}/familyMembers   : pillbox profiles          (admin writes)
+// * households/{hid}/schedules       : intake reminders          (admin writes)
+// * households/{hid}/doseLogs        : immutable intake records  (admin/member)
+// * households/{hid}/settings/app    : shared preferences        (admin writes)
+// * householdCodes/{code}            : code -> household lookup  (signed-in read)
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function uid() {
+      return request.auth.uid;
+    }
+
+    function memberDoc(hid) {
+      return /databases/$(database)/documents/households/$(hid)/members/$(uid());
+    }
+
+    function isMember(hid) {
+      return signedIn() && exists(memberDoc(hid));
+    }
+
+    function roleIn(hid) {
+      return get(memberDoc(hid)).data.role;
+    }
+
+    function isAdmin(hid) {
+      return isMember(hid) && roleIn(hid) == 'admin';
+    }
+
+    function canLogDoses(hid) {
+      return isMember(hid) &&
+          (roleIn(hid) == 'admin' || roleIn(hid) == 'member');
+    }
+
+    // ---------------------------------------------------------------------
+    // Private profile
+    // ---------------------------------------------------------------------
+    match /users/{userId} {
+      allow read: if signedIn() && uid() == userId;
+      allow create: if signedIn() && uid() == userId;
+      allow update: if signedIn() && uid() == userId &&
+          request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['displayName', 'email', 'householdId', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------------------
+    // Household bootstrap + metadata
+    // ---------------------------------------------------------------------
+    match /households/{hid} {
+      allow read: if isMember(hid);
+      // A brand-new account claims its own uid as household id.
+      allow create: if signedIn() && uid() == hid;
+      allow update: if isAdmin(hid);
+      allow delete: if false;
+
+      match /members/{memberId} {
+        allow read: if isMember(hid);
+        // Either the creator of a fresh household registers as its first
+        // administrator, or a signed-in user self-joins as a viewer after
+        // resolving a join code.
+        allow create: if signedIn() && memberId == uid() &&
+            ((request.resource.data.role == 'viewer' &&
+              request.resource.data.email == request.auth.token.email) ||
+             (request.resource.data.role == 'admin' &&
+              get(/databases/$(database)/documents/households/$(hid))
+                  .data.createdBy == uid()));
+        // Administrators manage roles; a member may refresh their own name.
+        allow update: if isAdmin(hid) ||
+            (memberId == uid() &&
+             request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['displayName', 'email']));
+        allow delete: if isAdmin(hid) || memberId == uid();
+      }
+
+      match /medicines/{medicineId} {
+        allow read: if isMember(hid);
+        allow create, delete: if isAdmin(hid);
+        // Members may only adjust the stock counter when logging a dose.
+        allow update: if isAdmin(hid) ||
+            (canLogDoses(hid) &&
+             request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['quantity', 'updatedAt', 'updatedBy']));
+      }
+
+      match /familyMembers/{memberId} {
+        allow read: if isMember(hid);
+        allow write: if isAdmin(hid);
+      }
+
+      match /schedules/{scheduleId} {
+        allow read: if isMember(hid);
+        allow write: if isAdmin(hid);
+      }
+
+      match /doseLogs/{logId} {
+        allow read: if isMember(hid);
+        allow create, delete: if canLogDoses(hid);
+        // Intake records are immutable once written.
+        allow update: if false;
+      }
+
+      match /settings/{documentId} {
+        allow read: if isMember(hid);
+        allow write: if isAdmin(hid);
+      }
+    }
+
+    // ---------------------------------------------------------------------
+    // Join codes: knowing the code grants access to the household id, so the
+    // document is only readable by signed-in users.
+    // ---------------------------------------------------------------------
+    match /householdCodes/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() &&
+          request.resource.data.householdId == uid();
+      allow update, delete: if false;
+    }
+
+    // ---------------------------------------------------------------------
+    // Bundled reference data (fictitious pharmacies only).
+    // ---------------------------------------------------------------------
+    match /pharmacies/{documentId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /gardes/{documentId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
