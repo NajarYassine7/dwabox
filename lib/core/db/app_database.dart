@@ -9,6 +9,9 @@ class FamilyMembers extends Table {
   TextColumn get name => text().withLength(min: 1, max: 80)();
   IntColumn get colorValue => integer().nullable()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+
+  /// Cloud Firestore document id. Null until the row is pushed.
+  TextColumn get remoteId => text().nullable()();
 }
 
 @DataClassName('CategoryRow')
@@ -29,6 +32,9 @@ class Medicines extends Table {
   IntColumn get lowStockThreshold => integer().withDefault(const Constant(3))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+
+  /// Cloud Firestore document id. Null until the row is pushed.
+  TextColumn get remoteId => text().nullable()();
 }
 
 @DataClassName('IntakeScheduleRow')
@@ -53,6 +59,9 @@ class IntakeSchedules extends Table {
   TextColumn get doseLabel => text().nullable()();
   BoolColumn get active => boolean().withDefault(const Constant(true))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+
+  /// Cloud Firestore document id. Null until the row is pushed.
+  TextColumn get remoteId => text().nullable()();
 }
 
 @DataClassName('IntakeLogRow')
@@ -72,6 +81,9 @@ class IntakeLogs extends Table {
   TextColumn get date => text().withLength(min: 10, max: 10)();
   DateTimeColumn get takenAt => dateTime()();
   IntColumn get quantityDelta => integer().withDefault(const Constant(1))();
+
+  /// Cloud Firestore document id. Null until the row is pushed.
+  TextColumn get remoteId => text().nullable()();
 
   @override
   List<Set<Column>> get uniqueKeys => [
@@ -129,13 +141,21 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) async {
           await m.createAll();
           await _seedCategories();
+        },
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            await m.addColumn(familyMembers, familyMembers.remoteId);
+            await m.addColumn(medicines, medicines.remoteId);
+            await m.addColumn(intakeSchedules, intakeSchedules.remoteId);
+            await m.addColumn(intakeLogs, intakeLogs.remoteId);
+          }
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');

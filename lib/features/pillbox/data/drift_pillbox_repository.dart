@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../../core/clock/clock.dart';
 import '../../../core/db/app_database.dart';
+import '../../../core/ids.dart';
 import '../../inventory/domain/inventory_models.dart';
 import '../domain/pillbox_models.dart';
 import '../domain/pillbox_repository.dart';
@@ -134,6 +135,7 @@ class DriftPillboxRepository implements PillboxRepository {
           FamilyMembersCompanion.insert(
             name: name.trim(),
             colorValue: Value(colorValue),
+            remoteId: Value(newRemoteId()),
           ),
         );
   }
@@ -170,6 +172,7 @@ class DriftPillboxRepository implements PillboxRepository {
             timeMinutes: timeMinutes.clamp(0, 1439),
             daysOfWeek: Value(daysOfWeek.clamp(0, Weekdays.everyDay)),
             doseLabel: Value(doseLabel?.trim().isEmpty ?? true ? null : doseLabel!.trim()),
+            remoteId: Value(newRemoteId()),
           ),
         );
   }
@@ -229,6 +232,7 @@ class DriftPillboxRepository implements PillboxRepository {
               date: day,
               takenAt: takenAt,
               quantityDelta: Value(actualDelta),
+              remoteId: Value(newRemoteId()),
             ),
           );
       await (_db.update(_db.medicines)

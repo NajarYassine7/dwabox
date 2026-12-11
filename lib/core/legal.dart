@@ -6,5 +6,8 @@ const String medicalDisclaimer =
     'médecin, un pharmacien ou les secours.';
 
 const String localDataNotice =
-    'Vos données restent sur cet appareil. DwaBox ne crée pas de compte et '
-    'n’envoie aucune donnée sur Internet.';
+    'Vos données sont enregistrées sur cet appareil (SQLite) et restent '
+    'consultables hors ligne. Lorsque vous êtes connecté, elles sont aussi '
+    'synchronisées avec votre foyer dans Cloud Firestore afin de partager '
+    'l’armoire et le pilulier entre les membres. Aucune donnée n’est vendue ni '
+    'utilisée à des fins publicitaires.';

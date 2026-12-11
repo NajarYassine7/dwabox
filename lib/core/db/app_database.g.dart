@@ -58,8 +58,25 @@ class $FamilyMembersTable extends FamilyMembers
     requiredDuringInsert: false,
     defaultValue: currentDateAndTime,
   );
+  static const VerificationMeta _remoteIdMeta = const VerificationMeta(
+    'remoteId',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, name, colorValue, createdAt];
+  late final GeneratedColumn<String> remoteId = GeneratedColumn<String>(
+    'remote_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    colorValue,
+    createdAt,
+    remoteId,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -95,6 +112,12 @@ class $FamilyMembersTable extends FamilyMembers
         createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
       );
     }
+    if (data.containsKey('remote_id')) {
+      context.handle(
+        _remoteIdMeta,
+        remoteId.isAcceptableOrUnknown(data['remote_id']!, _remoteIdMeta),
+      );
+    }
     return context;
   }
 
@@ -120,6 +143,10 @@ class $FamilyMembersTable extends FamilyMembers
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
       )!,
+      remoteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_id'],
+      ),
     );
   }
 
@@ -134,11 +161,15 @@ class FamilyMemberRow extends DataClass implements Insertable<FamilyMemberRow> {
   final String name;
   final int? colorValue;
   final DateTime createdAt;
+
+  /// Cloud Firestore document id. Null until the row is pushed.
+  final String? remoteId;
   const FamilyMemberRow({
     required this.id,
     required this.name,
     this.colorValue,
     required this.createdAt,
+    this.remoteId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -149,6 +180,9 @@ class FamilyMemberRow extends DataClass implements Insertable<FamilyMemberRow> {
       map['color_value'] = Variable<int>(colorValue);
     }
     map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || remoteId != null) {
+      map['remote_id'] = Variable<String>(remoteId);
+    }
     return map;
   }
 
@@ -160,6 +194,9 @@ class FamilyMemberRow extends DataClass implements Insertable<FamilyMemberRow> {
           ? const Value.absent()
           : Value(colorValue),
       createdAt: Value(createdAt),
+      remoteId: remoteId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteId),
     );
   }
 
@@ -173,6 +210,7 @@ class FamilyMemberRow extends DataClass implements Insertable<FamilyMemberRow> {
       name: serializer.fromJson<String>(json['name']),
       colorValue: serializer.fromJson<int?>(json['colorValue']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      remoteId: serializer.fromJson<String?>(json['remoteId']),
     );
   }
   @override
@@ -183,6 +221,7 @@ class FamilyMemberRow extends DataClass implements Insertable<FamilyMemberRow> {
       'name': serializer.toJson<String>(name),
       'colorValue': serializer.toJson<int?>(colorValue),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'remoteId': serializer.toJson<String?>(remoteId),
     };
   }
 
@@ -191,11 +230,13 @@ class FamilyMemberRow extends DataClass implements Insertable<FamilyMemberRow> {
     String? name,
     Value<int?> colorValue = const Value.absent(),
     DateTime? createdAt,
+    Value<String?> remoteId = const Value.absent(),
   }) => FamilyMemberRow(
     id: id ?? this.id,
     name: name ?? this.name,
     colorValue: colorValue.present ? colorValue.value : this.colorValue,
     createdAt: createdAt ?? this.createdAt,
+    remoteId: remoteId.present ? remoteId.value : this.remoteId,
   );
   FamilyMemberRow copyWithCompanion(FamilyMembersCompanion data) {
     return FamilyMemberRow(
@@ -205,6 +246,7 @@ class FamilyMemberRow extends DataClass implements Insertable<FamilyMemberRow> {
           ? data.colorValue.value
           : this.colorValue,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
     );
   }
 
@@ -214,13 +256,14 @@ class FamilyMemberRow extends DataClass implements Insertable<FamilyMemberRow> {
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('colorValue: $colorValue, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('remoteId: $remoteId')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, name, colorValue, createdAt);
+  int get hashCode => Object.hash(id, name, colorValue, createdAt, remoteId);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -228,7 +271,8 @@ class FamilyMemberRow extends DataClass implements Insertable<FamilyMemberRow> {
           other.id == this.id &&
           other.name == this.name &&
           other.colorValue == this.colorValue &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.remoteId == this.remoteId);
 }
 
 class FamilyMembersCompanion extends UpdateCompanion<FamilyMemberRow> {
@@ -236,29 +280,34 @@ class FamilyMembersCompanion extends UpdateCompanion<FamilyMemberRow> {
   final Value<String> name;
   final Value<int?> colorValue;
   final Value<DateTime> createdAt;
+  final Value<String?> remoteId;
   const FamilyMembersCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
     this.colorValue = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.remoteId = const Value.absent(),
   });
   FamilyMembersCompanion.insert({
     this.id = const Value.absent(),
     required String name,
     this.colorValue = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.remoteId = const Value.absent(),
   }) : name = Value(name);
   static Insertable<FamilyMemberRow> custom({
     Expression<int>? id,
     Expression<String>? name,
     Expression<int>? colorValue,
     Expression<DateTime>? createdAt,
+    Expression<String>? remoteId,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (name != null) 'name': name,
       if (colorValue != null) 'color_value': colorValue,
       if (createdAt != null) 'created_at': createdAt,
+      if (remoteId != null) 'remote_id': remoteId,
     });
   }
 
@@ -267,12 +316,14 @@ class FamilyMembersCompanion extends UpdateCompanion<FamilyMemberRow> {
     Value<String>? name,
     Value<int?>? colorValue,
     Value<DateTime>? createdAt,
+    Value<String?>? remoteId,
   }) {
     return FamilyMembersCompanion(
       id: id ?? this.id,
       name: name ?? this.name,
       colorValue: colorValue ?? this.colorValue,
       createdAt: createdAt ?? this.createdAt,
+      remoteId: remoteId ?? this.remoteId,
     );
   }
 
@@ -291,6 +342,9 @@ class FamilyMembersCompanion extends UpdateCompanion<FamilyMemberRow> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (remoteId.present) {
+      map['remote_id'] = Variable<String>(remoteId.value);
+    }
     return map;
   }
 
@@ -300,7 +354,8 @@ class FamilyMembersCompanion extends UpdateCompanion<FamilyMemberRow> {
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('colorValue: $colorValue, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('remoteId: $remoteId')
           ..write(')'))
         .toString();
   }
@@ -662,6 +717,17 @@ class $MedicinesTable extends Medicines
     requiredDuringInsert: false,
     defaultValue: currentDateAndTime,
   );
+  static const VerificationMeta _remoteIdMeta = const VerificationMeta(
+    'remoteId',
+  );
+  @override
+  late final GeneratedColumn<String> remoteId = GeneratedColumn<String>(
+    'remote_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -672,6 +738,7 @@ class $MedicinesTable extends Medicines
     lowStockThreshold,
     createdAt,
     updatedAt,
+    remoteId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -735,6 +802,12 @@ class $MedicinesTable extends Medicines
         updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
       );
     }
+    if (data.containsKey('remote_id')) {
+      context.handle(
+        _remoteIdMeta,
+        remoteId.isAcceptableOrUnknown(data['remote_id']!, _remoteIdMeta),
+      );
+    }
     return context;
   }
 
@@ -776,6 +849,10 @@ class $MedicinesTable extends Medicines
         DriftSqlType.dateTime,
         data['${effectivePrefix}updated_at'],
       )!,
+      remoteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_id'],
+      ),
     );
   }
 
@@ -794,6 +871,9 @@ class MedicineRow extends DataClass implements Insertable<MedicineRow> {
   final int lowStockThreshold;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  /// Cloud Firestore document id. Null until the row is pushed.
+  final String? remoteId;
   const MedicineRow({
     required this.id,
     required this.name,
@@ -803,6 +883,7 @@ class MedicineRow extends DataClass implements Insertable<MedicineRow> {
     required this.lowStockThreshold,
     required this.createdAt,
     required this.updatedAt,
+    this.remoteId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -819,6 +900,9 @@ class MedicineRow extends DataClass implements Insertable<MedicineRow> {
     map['low_stock_threshold'] = Variable<int>(lowStockThreshold);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || remoteId != null) {
+      map['remote_id'] = Variable<String>(remoteId);
+    }
     return map;
   }
 
@@ -836,6 +920,9 @@ class MedicineRow extends DataClass implements Insertable<MedicineRow> {
       lowStockThreshold: Value(lowStockThreshold),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
+      remoteId: remoteId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteId),
     );
   }
 
@@ -853,6 +940,7 @@ class MedicineRow extends DataClass implements Insertable<MedicineRow> {
       lowStockThreshold: serializer.fromJson<int>(json['lowStockThreshold']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      remoteId: serializer.fromJson<String?>(json['remoteId']),
     );
   }
   @override
@@ -867,6 +955,7 @@ class MedicineRow extends DataClass implements Insertable<MedicineRow> {
       'lowStockThreshold': serializer.toJson<int>(lowStockThreshold),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'remoteId': serializer.toJson<String?>(remoteId),
     };
   }
 
@@ -879,6 +968,7 @@ class MedicineRow extends DataClass implements Insertable<MedicineRow> {
     int? lowStockThreshold,
     DateTime? createdAt,
     DateTime? updatedAt,
+    Value<String?> remoteId = const Value.absent(),
   }) => MedicineRow(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -888,6 +978,7 @@ class MedicineRow extends DataClass implements Insertable<MedicineRow> {
     lowStockThreshold: lowStockThreshold ?? this.lowStockThreshold,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
+    remoteId: remoteId.present ? remoteId.value : this.remoteId,
   );
   MedicineRow copyWithCompanion(MedicinesCompanion data) {
     return MedicineRow(
@@ -905,6 +996,7 @@ class MedicineRow extends DataClass implements Insertable<MedicineRow> {
           : this.lowStockThreshold,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
     );
   }
 
@@ -918,7 +1010,8 @@ class MedicineRow extends DataClass implements Insertable<MedicineRow> {
           ..write('expiryDate: $expiryDate, ')
           ..write('lowStockThreshold: $lowStockThreshold, ')
           ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('remoteId: $remoteId')
           ..write(')'))
         .toString();
   }
@@ -933,6 +1026,7 @@ class MedicineRow extends DataClass implements Insertable<MedicineRow> {
     lowStockThreshold,
     createdAt,
     updatedAt,
+    remoteId,
   );
   @override
   bool operator ==(Object other) =>
@@ -945,7 +1039,8 @@ class MedicineRow extends DataClass implements Insertable<MedicineRow> {
           other.expiryDate == this.expiryDate &&
           other.lowStockThreshold == this.lowStockThreshold &&
           other.createdAt == this.createdAt &&
-          other.updatedAt == this.updatedAt);
+          other.updatedAt == this.updatedAt &&
+          other.remoteId == this.remoteId);
 }
 
 class MedicinesCompanion extends UpdateCompanion<MedicineRow> {
@@ -957,6 +1052,7 @@ class MedicinesCompanion extends UpdateCompanion<MedicineRow> {
   final Value<int> lowStockThreshold;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
+  final Value<String?> remoteId;
   const MedicinesCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -966,6 +1062,7 @@ class MedicinesCompanion extends UpdateCompanion<MedicineRow> {
     this.lowStockThreshold = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.remoteId = const Value.absent(),
   });
   MedicinesCompanion.insert({
     this.id = const Value.absent(),
@@ -976,6 +1073,7 @@ class MedicinesCompanion extends UpdateCompanion<MedicineRow> {
     this.lowStockThreshold = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.remoteId = const Value.absent(),
   }) : name = Value(name);
   static Insertable<MedicineRow> custom({
     Expression<int>? id,
@@ -986,6 +1084,7 @@ class MedicinesCompanion extends UpdateCompanion<MedicineRow> {
     Expression<int>? lowStockThreshold,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
+    Expression<String>? remoteId,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -996,6 +1095,7 @@ class MedicinesCompanion extends UpdateCompanion<MedicineRow> {
       if (lowStockThreshold != null) 'low_stock_threshold': lowStockThreshold,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
+      if (remoteId != null) 'remote_id': remoteId,
     });
   }
 
@@ -1008,6 +1108,7 @@ class MedicinesCompanion extends UpdateCompanion<MedicineRow> {
     Value<int>? lowStockThreshold,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
+    Value<String?>? remoteId,
   }) {
     return MedicinesCompanion(
       id: id ?? this.id,
@@ -1018,6 +1119,7 @@ class MedicinesCompanion extends UpdateCompanion<MedicineRow> {
       lowStockThreshold: lowStockThreshold ?? this.lowStockThreshold,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      remoteId: remoteId ?? this.remoteId,
     );
   }
 
@@ -1048,6 +1150,9 @@ class MedicinesCompanion extends UpdateCompanion<MedicineRow> {
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
+    if (remoteId.present) {
+      map['remote_id'] = Variable<String>(remoteId.value);
+    }
     return map;
   }
 
@@ -1061,7 +1166,8 @@ class MedicinesCompanion extends UpdateCompanion<MedicineRow> {
           ..write('expiryDate: $expiryDate, ')
           ..write('lowStockThreshold: $lowStockThreshold, ')
           ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('remoteId: $remoteId')
           ..write(')'))
         .toString();
   }
@@ -1186,6 +1292,17 @@ class $IntakeSchedulesTable extends IntakeSchedules
     requiredDuringInsert: false,
     defaultValue: currentDateAndTime,
   );
+  static const VerificationMeta _remoteIdMeta = const VerificationMeta(
+    'remoteId',
+  );
+  @override
+  late final GeneratedColumn<String> remoteId = GeneratedColumn<String>(
+    'remote_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1197,6 +1314,7 @@ class $IntakeSchedulesTable extends IntakeSchedules
     doseLabel,
     active,
     createdAt,
+    remoteId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1275,6 +1393,12 @@ class $IntakeSchedulesTable extends IntakeSchedules
         createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
       );
     }
+    if (data.containsKey('remote_id')) {
+      context.handle(
+        _remoteIdMeta,
+        remoteId.isAcceptableOrUnknown(data['remote_id']!, _remoteIdMeta),
+      );
+    }
     return context;
   }
 
@@ -1320,6 +1444,10 @@ class $IntakeSchedulesTable extends IntakeSchedules
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
       )!,
+      remoteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_id'],
+      ),
     );
   }
 
@@ -1346,6 +1474,9 @@ class IntakeScheduleRow extends DataClass
   final String? doseLabel;
   final bool active;
   final DateTime createdAt;
+
+  /// Cloud Firestore document id. Null until the row is pushed.
+  final String? remoteId;
   const IntakeScheduleRow({
     required this.id,
     required this.memberId,
@@ -1356,6 +1487,7 @@ class IntakeScheduleRow extends DataClass
     this.doseLabel,
     required this.active,
     required this.createdAt,
+    this.remoteId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1371,6 +1503,9 @@ class IntakeScheduleRow extends DataClass
     }
     map['active'] = Variable<bool>(active);
     map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || remoteId != null) {
+      map['remote_id'] = Variable<String>(remoteId);
+    }
     return map;
   }
 
@@ -1387,6 +1522,9 @@ class IntakeScheduleRow extends DataClass
           : Value(doseLabel),
       active: Value(active),
       createdAt: Value(createdAt),
+      remoteId: remoteId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteId),
     );
   }
 
@@ -1405,6 +1543,7 @@ class IntakeScheduleRow extends DataClass
       doseLabel: serializer.fromJson<String?>(json['doseLabel']),
       active: serializer.fromJson<bool>(json['active']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      remoteId: serializer.fromJson<String?>(json['remoteId']),
     );
   }
   @override
@@ -1420,6 +1559,7 @@ class IntakeScheduleRow extends DataClass
       'doseLabel': serializer.toJson<String?>(doseLabel),
       'active': serializer.toJson<bool>(active),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'remoteId': serializer.toJson<String?>(remoteId),
     };
   }
 
@@ -1433,6 +1573,7 @@ class IntakeScheduleRow extends DataClass
     Value<String?> doseLabel = const Value.absent(),
     bool? active,
     DateTime? createdAt,
+    Value<String?> remoteId = const Value.absent(),
   }) => IntakeScheduleRow(
     id: id ?? this.id,
     memberId: memberId ?? this.memberId,
@@ -1443,6 +1584,7 @@ class IntakeScheduleRow extends DataClass
     doseLabel: doseLabel.present ? doseLabel.value : this.doseLabel,
     active: active ?? this.active,
     createdAt: createdAt ?? this.createdAt,
+    remoteId: remoteId.present ? remoteId.value : this.remoteId,
   );
   IntakeScheduleRow copyWithCompanion(IntakeSchedulesCompanion data) {
     return IntakeScheduleRow(
@@ -1461,6 +1603,7 @@ class IntakeScheduleRow extends DataClass
       doseLabel: data.doseLabel.present ? data.doseLabel.value : this.doseLabel,
       active: data.active.present ? data.active.value : this.active,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
     );
   }
 
@@ -1475,7 +1618,8 @@ class IntakeScheduleRow extends DataClass
           ..write('daysOfWeek: $daysOfWeek, ')
           ..write('doseLabel: $doseLabel, ')
           ..write('active: $active, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('remoteId: $remoteId')
           ..write(')'))
         .toString();
   }
@@ -1491,6 +1635,7 @@ class IntakeScheduleRow extends DataClass
     doseLabel,
     active,
     createdAt,
+    remoteId,
   );
   @override
   bool operator ==(Object other) =>
@@ -1504,7 +1649,8 @@ class IntakeScheduleRow extends DataClass
           other.daysOfWeek == this.daysOfWeek &&
           other.doseLabel == this.doseLabel &&
           other.active == this.active &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.remoteId == this.remoteId);
 }
 
 class IntakeSchedulesCompanion extends UpdateCompanion<IntakeScheduleRow> {
@@ -1517,6 +1663,7 @@ class IntakeSchedulesCompanion extends UpdateCompanion<IntakeScheduleRow> {
   final Value<String?> doseLabel;
   final Value<bool> active;
   final Value<DateTime> createdAt;
+  final Value<String?> remoteId;
   const IntakeSchedulesCompanion({
     this.id = const Value.absent(),
     this.memberId = const Value.absent(),
@@ -1527,6 +1674,7 @@ class IntakeSchedulesCompanion extends UpdateCompanion<IntakeScheduleRow> {
     this.doseLabel = const Value.absent(),
     this.active = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.remoteId = const Value.absent(),
   });
   IntakeSchedulesCompanion.insert({
     this.id = const Value.absent(),
@@ -1538,6 +1686,7 @@ class IntakeSchedulesCompanion extends UpdateCompanion<IntakeScheduleRow> {
     this.doseLabel = const Value.absent(),
     this.active = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.remoteId = const Value.absent(),
   }) : memberId = Value(memberId),
        medicineId = Value(medicineId),
        slot = Value(slot),
@@ -1552,6 +1701,7 @@ class IntakeSchedulesCompanion extends UpdateCompanion<IntakeScheduleRow> {
     Expression<String>? doseLabel,
     Expression<bool>? active,
     Expression<DateTime>? createdAt,
+    Expression<String>? remoteId,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1563,6 +1713,7 @@ class IntakeSchedulesCompanion extends UpdateCompanion<IntakeScheduleRow> {
       if (doseLabel != null) 'dose_label': doseLabel,
       if (active != null) 'active': active,
       if (createdAt != null) 'created_at': createdAt,
+      if (remoteId != null) 'remote_id': remoteId,
     });
   }
 
@@ -1576,6 +1727,7 @@ class IntakeSchedulesCompanion extends UpdateCompanion<IntakeScheduleRow> {
     Value<String?>? doseLabel,
     Value<bool>? active,
     Value<DateTime>? createdAt,
+    Value<String?>? remoteId,
   }) {
     return IntakeSchedulesCompanion(
       id: id ?? this.id,
@@ -1587,6 +1739,7 @@ class IntakeSchedulesCompanion extends UpdateCompanion<IntakeScheduleRow> {
       doseLabel: doseLabel ?? this.doseLabel,
       active: active ?? this.active,
       createdAt: createdAt ?? this.createdAt,
+      remoteId: remoteId ?? this.remoteId,
     );
   }
 
@@ -1620,6 +1773,9 @@ class IntakeSchedulesCompanion extends UpdateCompanion<IntakeScheduleRow> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (remoteId.present) {
+      map['remote_id'] = Variable<String>(remoteId.value);
+    }
     return map;
   }
 
@@ -1634,7 +1790,8 @@ class IntakeSchedulesCompanion extends UpdateCompanion<IntakeScheduleRow> {
           ..write('daysOfWeek: $daysOfWeek, ')
           ..write('doseLabel: $doseLabel, ')
           ..write('active: $active, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('remoteId: $remoteId')
           ..write(')'))
         .toString();
   }
@@ -1723,6 +1880,17 @@ class $IntakeLogsTable extends IntakeLogs
     requiredDuringInsert: false,
     defaultValue: const Constant(1),
   );
+  static const VerificationMeta _remoteIdMeta = const VerificationMeta(
+    'remoteId',
+  );
+  @override
+  late final GeneratedColumn<String> remoteId = GeneratedColumn<String>(
+    'remote_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1731,6 +1899,7 @@ class $IntakeLogsTable extends IntakeLogs
     date,
     takenAt,
     quantityDelta,
+    remoteId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1788,6 +1957,12 @@ class $IntakeLogsTable extends IntakeLogs
         ),
       );
     }
+    if (data.containsKey('remote_id')) {
+      context.handle(
+        _remoteIdMeta,
+        remoteId.isAcceptableOrUnknown(data['remote_id']!, _remoteIdMeta),
+      );
+    }
     return context;
   }
 
@@ -1825,6 +2000,10 @@ class $IntakeLogsTable extends IntakeLogs
         DriftSqlType.int,
         data['${effectivePrefix}quantity_delta'],
       )!,
+      remoteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_id'],
+      ),
     );
   }
 
@@ -1843,6 +2022,9 @@ class IntakeLogRow extends DataClass implements Insertable<IntakeLogRow> {
   final String date;
   final DateTime takenAt;
   final int quantityDelta;
+
+  /// Cloud Firestore document id. Null until the row is pushed.
+  final String? remoteId;
   const IntakeLogRow({
     required this.id,
     required this.scheduleId,
@@ -1850,6 +2032,7 @@ class IntakeLogRow extends DataClass implements Insertable<IntakeLogRow> {
     required this.date,
     required this.takenAt,
     required this.quantityDelta,
+    this.remoteId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1860,6 +2043,9 @@ class IntakeLogRow extends DataClass implements Insertable<IntakeLogRow> {
     map['date'] = Variable<String>(date);
     map['taken_at'] = Variable<DateTime>(takenAt);
     map['quantity_delta'] = Variable<int>(quantityDelta);
+    if (!nullToAbsent || remoteId != null) {
+      map['remote_id'] = Variable<String>(remoteId);
+    }
     return map;
   }
 
@@ -1871,6 +2057,9 @@ class IntakeLogRow extends DataClass implements Insertable<IntakeLogRow> {
       date: Value(date),
       takenAt: Value(takenAt),
       quantityDelta: Value(quantityDelta),
+      remoteId: remoteId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteId),
     );
   }
 
@@ -1886,6 +2075,7 @@ class IntakeLogRow extends DataClass implements Insertable<IntakeLogRow> {
       date: serializer.fromJson<String>(json['date']),
       takenAt: serializer.fromJson<DateTime>(json['takenAt']),
       quantityDelta: serializer.fromJson<int>(json['quantityDelta']),
+      remoteId: serializer.fromJson<String?>(json['remoteId']),
     );
   }
   @override
@@ -1898,6 +2088,7 @@ class IntakeLogRow extends DataClass implements Insertable<IntakeLogRow> {
       'date': serializer.toJson<String>(date),
       'takenAt': serializer.toJson<DateTime>(takenAt),
       'quantityDelta': serializer.toJson<int>(quantityDelta),
+      'remoteId': serializer.toJson<String?>(remoteId),
     };
   }
 
@@ -1908,6 +2099,7 @@ class IntakeLogRow extends DataClass implements Insertable<IntakeLogRow> {
     String? date,
     DateTime? takenAt,
     int? quantityDelta,
+    Value<String?> remoteId = const Value.absent(),
   }) => IntakeLogRow(
     id: id ?? this.id,
     scheduleId: scheduleId ?? this.scheduleId,
@@ -1915,6 +2107,7 @@ class IntakeLogRow extends DataClass implements Insertable<IntakeLogRow> {
     date: date ?? this.date,
     takenAt: takenAt ?? this.takenAt,
     quantityDelta: quantityDelta ?? this.quantityDelta,
+    remoteId: remoteId.present ? remoteId.value : this.remoteId,
   );
   IntakeLogRow copyWithCompanion(IntakeLogsCompanion data) {
     return IntakeLogRow(
@@ -1930,6 +2123,7 @@ class IntakeLogRow extends DataClass implements Insertable<IntakeLogRow> {
       quantityDelta: data.quantityDelta.present
           ? data.quantityDelta.value
           : this.quantityDelta,
+      remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
     );
   }
 
@@ -1941,14 +2135,22 @@ class IntakeLogRow extends DataClass implements Insertable<IntakeLogRow> {
           ..write('medicineId: $medicineId, ')
           ..write('date: $date, ')
           ..write('takenAt: $takenAt, ')
-          ..write('quantityDelta: $quantityDelta')
+          ..write('quantityDelta: $quantityDelta, ')
+          ..write('remoteId: $remoteId')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, scheduleId, medicineId, date, takenAt, quantityDelta);
+  int get hashCode => Object.hash(
+    id,
+    scheduleId,
+    medicineId,
+    date,
+    takenAt,
+    quantityDelta,
+    remoteId,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1958,7 +2160,8 @@ class IntakeLogRow extends DataClass implements Insertable<IntakeLogRow> {
           other.medicineId == this.medicineId &&
           other.date == this.date &&
           other.takenAt == this.takenAt &&
-          other.quantityDelta == this.quantityDelta);
+          other.quantityDelta == this.quantityDelta &&
+          other.remoteId == this.remoteId);
 }
 
 class IntakeLogsCompanion extends UpdateCompanion<IntakeLogRow> {
@@ -1968,6 +2171,7 @@ class IntakeLogsCompanion extends UpdateCompanion<IntakeLogRow> {
   final Value<String> date;
   final Value<DateTime> takenAt;
   final Value<int> quantityDelta;
+  final Value<String?> remoteId;
   const IntakeLogsCompanion({
     this.id = const Value.absent(),
     this.scheduleId = const Value.absent(),
@@ -1975,6 +2179,7 @@ class IntakeLogsCompanion extends UpdateCompanion<IntakeLogRow> {
     this.date = const Value.absent(),
     this.takenAt = const Value.absent(),
     this.quantityDelta = const Value.absent(),
+    this.remoteId = const Value.absent(),
   });
   IntakeLogsCompanion.insert({
     this.id = const Value.absent(),
@@ -1983,6 +2188,7 @@ class IntakeLogsCompanion extends UpdateCompanion<IntakeLogRow> {
     required String date,
     required DateTime takenAt,
     this.quantityDelta = const Value.absent(),
+    this.remoteId = const Value.absent(),
   }) : scheduleId = Value(scheduleId),
        medicineId = Value(medicineId),
        date = Value(date),
@@ -1994,6 +2200,7 @@ class IntakeLogsCompanion extends UpdateCompanion<IntakeLogRow> {
     Expression<String>? date,
     Expression<DateTime>? takenAt,
     Expression<int>? quantityDelta,
+    Expression<String>? remoteId,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2002,6 +2209,7 @@ class IntakeLogsCompanion extends UpdateCompanion<IntakeLogRow> {
       if (date != null) 'date': date,
       if (takenAt != null) 'taken_at': takenAt,
       if (quantityDelta != null) 'quantity_delta': quantityDelta,
+      if (remoteId != null) 'remote_id': remoteId,
     });
   }
 
@@ -2012,6 +2220,7 @@ class IntakeLogsCompanion extends UpdateCompanion<IntakeLogRow> {
     Value<String>? date,
     Value<DateTime>? takenAt,
     Value<int>? quantityDelta,
+    Value<String?>? remoteId,
   }) {
     return IntakeLogsCompanion(
       id: id ?? this.id,
@@ -2020,6 +2229,7 @@ class IntakeLogsCompanion extends UpdateCompanion<IntakeLogRow> {
       date: date ?? this.date,
       takenAt: takenAt ?? this.takenAt,
       quantityDelta: quantityDelta ?? this.quantityDelta,
+      remoteId: remoteId ?? this.remoteId,
     );
   }
 
@@ -2044,6 +2254,9 @@ class IntakeLogsCompanion extends UpdateCompanion<IntakeLogRow> {
     if (quantityDelta.present) {
       map['quantity_delta'] = Variable<int>(quantityDelta.value);
     }
+    if (remoteId.present) {
+      map['remote_id'] = Variable<String>(remoteId.value);
+    }
     return map;
   }
 
@@ -2055,7 +2268,8 @@ class IntakeLogsCompanion extends UpdateCompanion<IntakeLogRow> {
           ..write('medicineId: $medicineId, ')
           ..write('date: $date, ')
           ..write('takenAt: $takenAt, ')
-          ..write('quantityDelta: $quantityDelta')
+          ..write('quantityDelta: $quantityDelta, ')
+          ..write('remoteId: $remoteId')
           ..write(')'))
         .toString();
   }
@@ -2863,6 +3077,7 @@ typedef $$FamilyMembersTableCreateCompanionBuilder =
       required String name,
       Value<int?> colorValue,
       Value<DateTime> createdAt,
+      Value<String?> remoteId,
     });
 typedef $$FamilyMembersTableUpdateCompanionBuilder =
     FamilyMembersCompanion Function({
@@ -2870,6 +3085,7 @@ typedef $$FamilyMembersTableUpdateCompanionBuilder =
       Value<String> name,
       Value<int?> colorValue,
       Value<DateTime> createdAt,
+      Value<String?> remoteId,
     });
 
 final class $$FamilyMembersTableReferences
@@ -2931,6 +3147,11 @@ class $$FamilyMembersTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnFilters(column),
+  );
+
   Expression<bool> intakeSchedulesRefs(
     Expression<bool> Function($$IntakeSchedulesTableFilterComposer f) f,
   ) {
@@ -2985,6 +3206,11 @@ class $$FamilyMembersTableOrderingComposer
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$FamilyMembersTableAnnotationComposer
@@ -3009,6 +3235,9 @@ class $$FamilyMembersTableAnnotationComposer
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get remoteId =>
+      $composableBuilder(column: $table.remoteId, builder: (column) => column);
 
   Expression<T> intakeSchedulesRefs<T extends Object>(
     Expression<T> Function($$IntakeSchedulesTableAnnotationComposer a) f,
@@ -3068,11 +3297,13 @@ class $$FamilyMembersTableTableManager
                 Value<String> name = const Value.absent(),
                 Value<int?> colorValue = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
               }) => FamilyMembersCompanion(
                 id: id,
                 name: name,
                 colorValue: colorValue,
                 createdAt: createdAt,
+                remoteId: remoteId,
               ),
           createCompanionCallback:
               ({
@@ -3080,11 +3311,13 @@ class $$FamilyMembersTableTableManager
                 required String name,
                 Value<int?> colorValue = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
               }) => FamilyMembersCompanion.insert(
                 id: id,
                 name: name,
                 colorValue: colorValue,
                 createdAt: createdAt,
+                remoteId: remoteId,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -3405,6 +3638,7 @@ typedef $$MedicinesTableCreateCompanionBuilder = MedicinesCompanion Function({
   Value<int> lowStockThreshold,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
+  Value<String?> remoteId,
 });
 typedef $$MedicinesTableUpdateCompanionBuilder = MedicinesCompanion Function({
   Value<int> id,
@@ -3415,6 +3649,7 @@ typedef $$MedicinesTableUpdateCompanionBuilder = MedicinesCompanion Function({
   Value<int> lowStockThreshold,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
+  Value<String?> remoteId,
 });
 
 final class $$MedicinesTableReferences
@@ -3518,6 +3753,11 @@ class $$MedicinesTableFilterComposer
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3639,6 +3879,11 @@ class $$MedicinesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$CategoriesTableOrderingComposer get categoryId {
     final $$CategoriesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -3696,6 +3941,9 @@ class $$MedicinesTableAnnotationComposer
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get remoteId =>
+      $composableBuilder(column: $table.remoteId, builder: (column) => column);
 
   $$CategoriesTableAnnotationComposer get categoryId {
     final $$CategoriesTableAnnotationComposer composer = $composerBuilder(
@@ -3811,6 +4059,7 @@ class $$MedicinesTableTableManager
                 Value<int> lowStockThreshold = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
               }) => MedicinesCompanion(
                 id: id,
                 name: name,
@@ -3820,6 +4069,7 @@ class $$MedicinesTableTableManager
                 lowStockThreshold: lowStockThreshold,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
+                remoteId: remoteId,
               ),
           createCompanionCallback:
               ({
@@ -3831,6 +4081,7 @@ class $$MedicinesTableTableManager
                 Value<int> lowStockThreshold = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
               }) => MedicinesCompanion.insert(
                 id: id,
                 name: name,
@@ -3840,6 +4091,7 @@ class $$MedicinesTableTableManager
                 lowStockThreshold: lowStockThreshold,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
+                remoteId: remoteId,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -3970,6 +4222,7 @@ typedef $$IntakeSchedulesTableCreateCompanionBuilder =
       Value<String?> doseLabel,
       Value<bool> active,
       Value<DateTime> createdAt,
+      Value<String?> remoteId,
     });
 typedef $$IntakeSchedulesTableUpdateCompanionBuilder =
     IntakeSchedulesCompanion Function({
@@ -3982,6 +4235,7 @@ typedef $$IntakeSchedulesTableUpdateCompanionBuilder =
       Value<String?> doseLabel,
       Value<bool> active,
       Value<DateTime> createdAt,
+      Value<String?> remoteId,
     });
 
 final class $$IntakeSchedulesTableReferences
@@ -4092,6 +4346,11 @@ class $$IntakeSchedulesTableFilterComposer
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4211,6 +4470,11 @@ class $$IntakeSchedulesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$FamilyMembersTableOrderingComposer get memberId {
     final $$FamilyMembersTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -4291,6 +4555,9 @@ class $$IntakeSchedulesTableAnnotationComposer
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get remoteId =>
+      $composableBuilder(column: $table.remoteId, builder: (column) => column);
 
   $$FamilyMembersTableAnnotationComposer get memberId {
     final $$FamilyMembersTableAnnotationComposer composer = $composerBuilder(
@@ -4407,6 +4674,7 @@ class $$IntakeSchedulesTableTableManager
                 Value<String?> doseLabel = const Value.absent(),
                 Value<bool> active = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
               }) => IntakeSchedulesCompanion(
                 id: id,
                 memberId: memberId,
@@ -4417,6 +4685,7 @@ class $$IntakeSchedulesTableTableManager
                 doseLabel: doseLabel,
                 active: active,
                 createdAt: createdAt,
+                remoteId: remoteId,
               ),
           createCompanionCallback:
               ({
@@ -4429,6 +4698,7 @@ class $$IntakeSchedulesTableTableManager
                 Value<String?> doseLabel = const Value.absent(),
                 Value<bool> active = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
               }) => IntakeSchedulesCompanion.insert(
                 id: id,
                 memberId: memberId,
@@ -4439,6 +4709,7 @@ class $$IntakeSchedulesTableTableManager
                 doseLabel: doseLabel,
                 active: active,
                 createdAt: createdAt,
+                remoteId: remoteId,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -4549,6 +4820,7 @@ typedef $$IntakeLogsTableCreateCompanionBuilder = IntakeLogsCompanion Function({
   required String date,
   required DateTime takenAt,
   Value<int> quantityDelta,
+  Value<String?> remoteId,
 });
 typedef $$IntakeLogsTableUpdateCompanionBuilder = IntakeLogsCompanion Function({
   Value<int> id,
@@ -4557,6 +4829,7 @@ typedef $$IntakeLogsTableUpdateCompanionBuilder = IntakeLogsCompanion Function({
   Value<String> date,
   Value<DateTime> takenAt,
   Value<int> quantityDelta,
+  Value<String?> remoteId,
 });
 
 final class $$IntakeLogsTableReferences
@@ -4625,6 +4898,11 @@ class $$IntakeLogsTableFilterComposer
 
   ColumnFilters<int> get quantityDelta => $composableBuilder(
     column: $table.quantityDelta,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4704,6 +4982,11 @@ class $$IntakeLogsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$IntakeSchedulesTableOrderingComposer get scheduleId {
     final $$IntakeSchedulesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -4773,6 +5056,9 @@ class $$IntakeLogsTableAnnotationComposer
     column: $table.quantityDelta,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get remoteId =>
+      $composableBuilder(column: $table.remoteId, builder: (column) => column);
 
   $$IntakeSchedulesTableAnnotationComposer get scheduleId {
     final $$IntakeSchedulesTableAnnotationComposer composer = $composerBuilder(
@@ -4855,6 +5141,7 @@ class $$IntakeLogsTableTableManager
                 Value<String> date = const Value.absent(),
                 Value<DateTime> takenAt = const Value.absent(),
                 Value<int> quantityDelta = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
               }) => IntakeLogsCompanion(
                 id: id,
                 scheduleId: scheduleId,
@@ -4862,6 +5149,7 @@ class $$IntakeLogsTableTableManager
                 date: date,
                 takenAt: takenAt,
                 quantityDelta: quantityDelta,
+                remoteId: remoteId,
               ),
           createCompanionCallback:
               ({
@@ -4871,6 +5159,7 @@ class $$IntakeLogsTableTableManager
                 required String date,
                 required DateTime takenAt,
                 Value<int> quantityDelta = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
               }) => IntakeLogsCompanion.insert(
                 id: id,
                 scheduleId: scheduleId,
@@ -4878,6 +5167,7 @@ class $$IntakeLogsTableTableManager
                 date: date,
                 takenAt: takenAt,
                 quantityDelta: quantityDelta,
+                remoteId: remoteId,
               ),
           withReferenceMapper: (p0) => p0
               .map(

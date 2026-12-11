@@ -1,5 +1,11 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../features/auth/data/firebase_auth_repository.dart';
+import '../features/auth/domain/auth_models.dart';
+import '../features/auth/domain/auth_repository.dart';
 import '../features/inventory/data/drift_inventory_repository.dart';
 import '../features/inventory/domain/expiry.dart';
 import '../features/inventory/domain/inventory_filters.dart';
@@ -14,6 +20,8 @@ import '../features/pillbox/domain/pillbox_repository.dart';
 import '../features/settings/data/drift_settings_repository.dart';
 import '../features/settings/domain/app_settings.dart';
 import '../features/settings/domain/settings_repository.dart';
+import '../features/sync/data/cloud_sync_service.dart';
+import '../features/sync/data/synced_repositories.dart';
 import 'clock/clock.dart';
 import 'db/app_database.dart';
 
@@ -35,21 +43,122 @@ final todayProvider = Provider<DateTime>((ref) {
 });
 
 // ---------------------------------------------------------------------------
+// Firebase bootstrap
+// ---------------------------------------------------------------------------
+
+/// Whether a Firebase app was initialised. Unsupported desktop targets and the
+/// test environment simply keep the application fully offline.
+class FirebaseBootstrap {
+  const FirebaseBootstrap({required this.available});
+
+  final bool available;
+}
+
+final firebaseBootstrapProvider = Provider<FirebaseBootstrap>((ref) {
+  return FirebaseBootstrap(available: Firebase.apps.isNotEmpty);
+});
+
+// ---------------------------------------------------------------------------
+// Authentication, household and roles
+// ---------------------------------------------------------------------------
+
+final authRepositoryProvider = Provider<AuthRepository?>((ref) {
+  if (!ref.watch(firebaseBootstrapProvider).available) return null;
+  return FirebaseAuthRepository(
+    FirebaseAuth.instance,
+    FirebaseFirestore.instance,
+    ref.watch(databaseProvider),
+  );
+});
+
+final authStateProvider = StreamProvider<UserProfile?>((ref) {
+  final repository = ref.watch(authRepositoryProvider);
+  if (repository == null) return Stream<UserProfile?>.value(null);
+  return repository.authStateChanges();
+});
+
+/// Offline-only profile used on desktop targets without a FlutterFire
+/// configuration. It keeps every local feature available, with administrator
+/// rights on the single-device data set.
+const localModeProfile = UserProfile(
+  uid: 'local',
+  email: '',
+  displayName: 'Utilisateur local',
+  householdId: 'local',
+  householdName: 'Mode local',
+  joinCode: '',
+  role: UserRole.admin,
+);
+
+final currentProfileProvider = Provider<UserProfile?>((ref) {
+  if (!ref.watch(firebaseBootstrapProvider).available) {
+    return localModeProfile;
+  }
+  return ref.watch(authStateProvider).asData?.value;
+});
+
+final isAdminProvider = Provider<bool>((ref) {
+  return ref.watch(currentProfileProvider)?.role.isAdmin ?? false;
+});
+
+final canLogDosesProvider = Provider<bool>((ref) {
+  return ref.watch(currentProfileProvider)?.canLogDoses ?? false;
+});
+
+final householdMembersProvider = StreamProvider<List<HouseholdMember>>((ref) {
+  final profile = ref.watch(currentProfileProvider);
+  final repository = ref.watch(authRepositoryProvider);
+  if (profile == null || repository == null) {
+    return Stream<List<HouseholdMember>>.value(const []);
+  }
+  return repository.watchMembers(profile.householdId);
+});
+
+// ---------------------------------------------------------------------------
+// Cloud synchronisation
+// ---------------------------------------------------------------------------
+
+final cloudSyncProvider = Provider<CloudSyncService?>((ref) {
+  final profile = ref.watch(currentProfileProvider);
+  if (profile == null || !ref.watch(firebaseBootstrapProvider).available) {
+    return null;
+  }
+  return CloudSyncService(
+    FirebaseFirestore.instance,
+    ref.watch(databaseProvider),
+    profile,
+  );
+});
+
+/// Pulls the household documents on sign-in, then uploads local data when the
+/// signed-in role allows it.
+final initialSyncProvider = FutureProvider<void>((ref) async {
+  final cloud = ref.watch(cloudSyncProvider);
+  if (cloud == null) return;
+  await cloud.pullAll();
+  if (cloud.canManage) {
+    await cloud.pushAll();
+  }
+});
+
+// ---------------------------------------------------------------------------
 // Repositories
 // ---------------------------------------------------------------------------
 
 final inventoryRepositoryProvider = Provider<InventoryRepository>((ref) {
-  return DriftInventoryRepository(
+  final local = DriftInventoryRepository(
     ref.watch(databaseProvider),
     ref.watch(clockProvider),
   );
+  return SyncedInventoryRepository(local, ref.watch(cloudSyncProvider));
 });
 
 final pillboxRepositoryProvider = Provider<PillboxRepository>((ref) {
-  return DriftPillboxRepository(
+  final local = DriftPillboxRepository(
     ref.watch(databaseProvider),
     ref.watch(clockProvider),
   );
+  return SyncedPillboxRepository(local, ref.watch(cloudSyncProvider));
 });
 
 final pharmacyRepositoryProvider = Provider<PharmacyRepository>((ref) {
@@ -60,7 +169,8 @@ final pharmacyRepositoryProvider = Provider<PharmacyRepository>((ref) {
 });
 
 final settingsRepositoryProvider = Provider<SettingsRepository>((ref) {
-  return DriftSettingsRepository(ref.watch(databaseProvider));
+  final local = DriftSettingsRepository(ref.watch(databaseProvider));
+  return SyncedSettingsRepository(local, ref.watch(cloudSyncProvider));
 });
 
 // ---------------------------------------------------------------------------
