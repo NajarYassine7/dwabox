@@ -266,13 +266,7 @@ class _WelcomeScreenState extends ConsumerState<_WelcomeScreen> {
     final theme = Theme.of(context);
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFFE6F5F1), Color(0xFFF6F9F8), Color(0xFFEAF6F8)],
-          ),
-        ),
+        color: theme.colorScheme.surface,
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -1250,32 +1244,28 @@ class _StatCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: surface,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, size: 20, color: color),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              Row(
                 children: [
-                  Text(
-                    value,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                  Icon(icon, size: 16, color: color),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ],
+              ),
+              Text(
+                value,
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: value == '0' ? theme.colorScheme.onSurface : color,
+                ),
               ),
             ],
           ),
@@ -2128,8 +2118,9 @@ class _PharmaciesView extends ConsumerWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Annuaire local fictif : les entrées marquées EXEMPLE ne sont pas '
-            'réelles.',
+            'Pharmacies réelles issues d’OpenStreetMap (© contributeurs '
+            'OpenStreetMap, licence ODbL). Les gardes changent chaque jour : '
+            'consultez les listes ci-dessous.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -2150,13 +2141,13 @@ class _PharmaciesView extends ConsumerWidget {
             key: const Key('pharmacy-neighborhood'),
             initialValue: filter.neighborhood,
             decoration: const InputDecoration(
-              labelText: 'Quartier',
+              labelText: 'Ville',
               prefixIcon: Icon(Icons.place_outlined),
             ),
             items: [
               const DropdownMenuItem<String?>(
                 value: null,
-                child: Text('Tous les quartiers'),
+                child: Text('Toutes les villes'),
               ),
               for (final neighborhood in neighborhoods)
                 DropdownMenuItem<String?>(
@@ -2173,10 +2164,22 @@ class _PharmaciesView extends ConsumerWidget {
             const _EmptyState(
               icon: Icons.local_pharmacy_outlined,
               title: 'Aucune pharmacie trouvée',
-              message: 'Modifiez la recherche ou choisissez un autre quartier.',
+              message: 'Modifiez la recherche ou choisissez une autre ville.',
             )
-          else
-            for (final pharmacy in list) ...[
+          else ...[
+            if (list.length > _maxPharmaciesShown)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text(
+                  '${list.length} pharmacies : les $_maxPharmaciesShown '
+                  'premières sont affichées. Choisissez une ville ou tapez un '
+                  'nom ou un quartier pour affiner.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            for (final pharmacy in list.take(_maxPharmaciesShown)) ...[
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -2224,12 +2227,14 @@ class _PharmaciesView extends ConsumerWidget {
                         spacing: 8,
                         runSpacing: 8,
                         children: [
-                          StatusPill(
-                            label: pharmacy.phone,
-                            foreground: theme.colorScheme.onSurface,
-                            background: theme.colorScheme.surfaceContainerHighest,
-                            icon: Icons.phone_outlined,
-                          ),
+                          if (_hasPhone(pharmacy))
+                            StatusPill(
+                              label: pharmacy.phone,
+                              foreground: theme.colorScheme.onSurface,
+                              background:
+                                  theme.colorScheme.surfaceContainerHighest,
+                              icon: Icons.phone_outlined,
+                            ),
                           if (pharmacy.guardPeriod.isNotEmpty)
                             StatusPill(
                               label: pharmacy.guardPeriod,
@@ -2246,14 +2251,27 @@ class _PharmaciesView extends ConsumerWidget {
                             ),
                         ],
                       ),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton.icon(
-                          onPressed: () =>
-                              _openExternal(context, _osmSearchUri(pharmacy)),
-                          icon: const Icon(Icons.map_outlined, size: 18),
-                          label: const Text('Voir sur la carte'),
-                        ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          if (_hasPhone(pharmacy) && !pharmacy.isSample)
+                            TextButton.icon(
+                              onPressed: () => _openExternal(
+                                context,
+                                _telUri(pharmacy.phone),
+                              ),
+                              icon: const Icon(Icons.call_outlined, size: 18),
+                              label: const Text('Appeler'),
+                            ),
+                          TextButton.icon(
+                            onPressed: () => _openExternal(
+                              context,
+                              _osmSearchUri(pharmacy),
+                            ),
+                            icon: const Icon(Icons.map_outlined, size: 18),
+                            label: const Text('Voir sur la carte'),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -2261,6 +2279,7 @@ class _PharmaciesView extends ConsumerWidget {
               ),
               const SizedBox(height: 10),
             ],
+          ],
         ],
       ),
     );
@@ -2574,7 +2593,8 @@ class _SettingsPageState extends ConsumerState<_SettingsPage> {
                   leading: Icon(Icons.local_pharmacy_outlined),
                   title: Text('Pharmacies de garde'),
                   subtitle: Text(
-                    'Les entrées fournies sont fictives et marquées EXEMPLE.',
+                    'Annuaire issu d’OpenStreetMap. Les gardes du jour se '
+                    'vérifient sur les listes externes ou par téléphone.',
                   ),
                 ),
               ),
@@ -2900,6 +2920,7 @@ class _ErrorState extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 const _newCategoryValue = -1;
+const _maxPharmaciesShown = 60;
 
 // ---------------------------------------------------------------------------
 // Shared helpers

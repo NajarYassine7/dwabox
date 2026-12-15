@@ -22,8 +22,14 @@ pilulier entre les membres d'un même foyer, avec des rôles.
   configurable, pastilles de statut en français.
 - **Pilulier** : membres de la famille, prises du jour, validation d'une prise
   avec décrément du stock dans une transaction, annulation avec restauration.
-- **Pharmacies de garde** : annuaire local, recherche par quartier, données
-  d'exemple marquées **EXEMPLE**, import JSON.
+- **Pharmacies** : 3 384 pharmacies réelles de 14 villes marocaines issues
+  d'**OpenStreetMap** (© contributeurs OpenStreetMap, licence ODbL), filtre par
+  ville, recherche par nom ou quartier, bouton « Voir sur la carte » (position
+  GPS) et « Appeler » quand le numéro est connu, import / export JSON. Aucune
+  source officielle ouverte ne publie les gardes du jour au Maroc : l'onglet
+  renvoie vers des listes externes (med.ma, Telecontact) à confirmer par
+  téléphone.
+- **Photo** du médicament (appareil photo ou galerie), stockée sur l'appareil.
 - **Synchronisation** : miroir du cache SQLite vers Cloud Firestore, reprise
   hors ligne et fusion additive au retour du réseau.
 - **Tableau de bord** Material 3 : statistiques du foyer, progression des prises
@@ -218,8 +224,10 @@ l'ouverture du dialogue d'ajout et le masquage des actions pour un lecteur.
 - Lorsqu'un compte est connecté, elles sont synchronisées avec le foyer dans
   Cloud Firestore pour être partagées entre les membres.
 - Aucun service d'analyse, de crash reporting ou de publicité n'est utilisé.
-- Les pharmacies fournies sont fictives et marquées **EXEMPLE**. Ne les utilisez
-  jamais pour appeler un vrai service de garde.
+- Les pharmacies fournies viennent d'OpenStreetMap ; elles peuvent être
+  incomplètes ou anciennes, et ne disent pas qui est de garde aujourd'hui.
+  Pour mettre à jour le fichier, relancez une requête Overpass
+  `amenity=pharmacy` et importez le JSON obtenu.
 - L'import JSON de pharmacies est prévu pour un fichier local vérifié par
   l'utilisateur.
 
@@ -236,7 +244,7 @@ lib/
     settings/           # préférences persistées
     sync/               # service Firestore + dépôts synchronisés
   main.dart             # porte d'entrée, tableau de bord, 4 onglets
-assets/data/            # jeu de données pharmacies fictives
+assets/data/            # pharmacies OpenStreetMap (ODbL)
 web/                    # assets SQLite pour le web
 test/                   # tests unitaires et widget
 ```

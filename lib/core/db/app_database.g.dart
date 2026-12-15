@@ -3057,6 +3057,28 @@ class $PharmaciesTable extends Pharmacies
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _latitudeMeta = const VerificationMeta(
+    'latitude',
+  );
+  @override
+  late final GeneratedColumn<double> latitude = GeneratedColumn<double>(
+    'latitude',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _longitudeMeta = const VerificationMeta(
+    'longitude',
+  );
+  @override
+  late final GeneratedColumn<double> longitude = GeneratedColumn<double>(
+    'longitude',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3067,6 +3089,8 @@ class $PharmaciesTable extends Pharmacies
     guardPeriod,
     updatedAt,
     isSample,
+    latitude,
+    longitude,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3139,6 +3163,18 @@ class $PharmaciesTable extends Pharmacies
         isSample.isAcceptableOrUnknown(data['is_sample']!, _isSampleMeta),
       );
     }
+    if (data.containsKey('latitude')) {
+      context.handle(
+        _latitudeMeta,
+        latitude.isAcceptableOrUnknown(data['latitude']!, _latitudeMeta),
+      );
+    }
+    if (data.containsKey('longitude')) {
+      context.handle(
+        _longitudeMeta,
+        longitude.isAcceptableOrUnknown(data['longitude']!, _longitudeMeta),
+      );
+    }
     return context;
   }
 
@@ -3180,6 +3216,14 @@ class $PharmaciesTable extends Pharmacies
         DriftSqlType.bool,
         data['${effectivePrefix}is_sample'],
       )!,
+      latitude: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}latitude'],
+      ),
+      longitude: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}longitude'],
+      ),
     );
   }
 
@@ -3198,6 +3242,10 @@ class PharmacyRow extends DataClass implements Insertable<PharmacyRow> {
   final String guardPeriod;
   final DateTime updatedAt;
   final bool isSample;
+
+  /// Position from OpenStreetMap, used for the map link.
+  final double? latitude;
+  final double? longitude;
   const PharmacyRow({
     required this.id,
     required this.name,
@@ -3207,6 +3255,8 @@ class PharmacyRow extends DataClass implements Insertable<PharmacyRow> {
     required this.guardPeriod,
     required this.updatedAt,
     required this.isSample,
+    this.latitude,
+    this.longitude,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3219,6 +3269,12 @@ class PharmacyRow extends DataClass implements Insertable<PharmacyRow> {
     map['guard_period'] = Variable<String>(guardPeriod);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     map['is_sample'] = Variable<bool>(isSample);
+    if (!nullToAbsent || latitude != null) {
+      map['latitude'] = Variable<double>(latitude);
+    }
+    if (!nullToAbsent || longitude != null) {
+      map['longitude'] = Variable<double>(longitude);
+    }
     return map;
   }
 
@@ -3232,6 +3288,12 @@ class PharmacyRow extends DataClass implements Insertable<PharmacyRow> {
       guardPeriod: Value(guardPeriod),
       updatedAt: Value(updatedAt),
       isSample: Value(isSample),
+      latitude: latitude == null && nullToAbsent
+          ? const Value.absent()
+          : Value(latitude),
+      longitude: longitude == null && nullToAbsent
+          ? const Value.absent()
+          : Value(longitude),
     );
   }
 
@@ -3249,6 +3311,8 @@ class PharmacyRow extends DataClass implements Insertable<PharmacyRow> {
       guardPeriod: serializer.fromJson<String>(json['guardPeriod']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       isSample: serializer.fromJson<bool>(json['isSample']),
+      latitude: serializer.fromJson<double?>(json['latitude']),
+      longitude: serializer.fromJson<double?>(json['longitude']),
     );
   }
   @override
@@ -3263,6 +3327,8 @@ class PharmacyRow extends DataClass implements Insertable<PharmacyRow> {
       'guardPeriod': serializer.toJson<String>(guardPeriod),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'isSample': serializer.toJson<bool>(isSample),
+      'latitude': serializer.toJson<double?>(latitude),
+      'longitude': serializer.toJson<double?>(longitude),
     };
   }
 
@@ -3275,6 +3341,8 @@ class PharmacyRow extends DataClass implements Insertable<PharmacyRow> {
     String? guardPeriod,
     DateTime? updatedAt,
     bool? isSample,
+    Value<double?> latitude = const Value.absent(),
+    Value<double?> longitude = const Value.absent(),
   }) => PharmacyRow(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -3284,6 +3352,8 @@ class PharmacyRow extends DataClass implements Insertable<PharmacyRow> {
     guardPeriod: guardPeriod ?? this.guardPeriod,
     updatedAt: updatedAt ?? this.updatedAt,
     isSample: isSample ?? this.isSample,
+    latitude: latitude.present ? latitude.value : this.latitude,
+    longitude: longitude.present ? longitude.value : this.longitude,
   );
   PharmacyRow copyWithCompanion(PharmaciesCompanion data) {
     return PharmacyRow(
@@ -3299,6 +3369,8 @@ class PharmacyRow extends DataClass implements Insertable<PharmacyRow> {
           : this.guardPeriod,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       isSample: data.isSample.present ? data.isSample.value : this.isSample,
+      latitude: data.latitude.present ? data.latitude.value : this.latitude,
+      longitude: data.longitude.present ? data.longitude.value : this.longitude,
     );
   }
 
@@ -3312,7 +3384,9 @@ class PharmacyRow extends DataClass implements Insertable<PharmacyRow> {
           ..write('address: $address, ')
           ..write('guardPeriod: $guardPeriod, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('isSample: $isSample')
+          ..write('isSample: $isSample, ')
+          ..write('latitude: $latitude, ')
+          ..write('longitude: $longitude')
           ..write(')'))
         .toString();
   }
@@ -3327,6 +3401,8 @@ class PharmacyRow extends DataClass implements Insertable<PharmacyRow> {
     guardPeriod,
     updatedAt,
     isSample,
+    latitude,
+    longitude,
   );
   @override
   bool operator ==(Object other) =>
@@ -3339,7 +3415,9 @@ class PharmacyRow extends DataClass implements Insertable<PharmacyRow> {
           other.address == this.address &&
           other.guardPeriod == this.guardPeriod &&
           other.updatedAt == this.updatedAt &&
-          other.isSample == this.isSample);
+          other.isSample == this.isSample &&
+          other.latitude == this.latitude &&
+          other.longitude == this.longitude);
 }
 
 class PharmaciesCompanion extends UpdateCompanion<PharmacyRow> {
@@ -3351,6 +3429,8 @@ class PharmaciesCompanion extends UpdateCompanion<PharmacyRow> {
   final Value<String> guardPeriod;
   final Value<DateTime> updatedAt;
   final Value<bool> isSample;
+  final Value<double?> latitude;
+  final Value<double?> longitude;
   const PharmaciesCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -3360,6 +3440,8 @@ class PharmaciesCompanion extends UpdateCompanion<PharmacyRow> {
     this.guardPeriod = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.isSample = const Value.absent(),
+    this.latitude = const Value.absent(),
+    this.longitude = const Value.absent(),
   });
   PharmaciesCompanion.insert({
     this.id = const Value.absent(),
@@ -3370,6 +3452,8 @@ class PharmaciesCompanion extends UpdateCompanion<PharmacyRow> {
     this.guardPeriod = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.isSample = const Value.absent(),
+    this.latitude = const Value.absent(),
+    this.longitude = const Value.absent(),
   }) : name = Value(name),
        neighborhood = Value(neighborhood),
        phone = Value(phone),
@@ -3383,6 +3467,8 @@ class PharmaciesCompanion extends UpdateCompanion<PharmacyRow> {
     Expression<String>? guardPeriod,
     Expression<DateTime>? updatedAt,
     Expression<bool>? isSample,
+    Expression<double>? latitude,
+    Expression<double>? longitude,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3393,6 +3479,8 @@ class PharmaciesCompanion extends UpdateCompanion<PharmacyRow> {
       if (guardPeriod != null) 'guard_period': guardPeriod,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (isSample != null) 'is_sample': isSample,
+      if (latitude != null) 'latitude': latitude,
+      if (longitude != null) 'longitude': longitude,
     });
   }
 
@@ -3405,6 +3493,8 @@ class PharmaciesCompanion extends UpdateCompanion<PharmacyRow> {
     Value<String>? guardPeriod,
     Value<DateTime>? updatedAt,
     Value<bool>? isSample,
+    Value<double?>? latitude,
+    Value<double?>? longitude,
   }) {
     return PharmaciesCompanion(
       id: id ?? this.id,
@@ -3415,6 +3505,8 @@ class PharmaciesCompanion extends UpdateCompanion<PharmacyRow> {
       guardPeriod: guardPeriod ?? this.guardPeriod,
       updatedAt: updatedAt ?? this.updatedAt,
       isSample: isSample ?? this.isSample,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
     );
   }
 
@@ -3445,6 +3537,12 @@ class PharmaciesCompanion extends UpdateCompanion<PharmacyRow> {
     if (isSample.present) {
       map['is_sample'] = Variable<bool>(isSample.value);
     }
+    if (latitude.present) {
+      map['latitude'] = Variable<double>(latitude.value);
+    }
+    if (longitude.present) {
+      map['longitude'] = Variable<double>(longitude.value);
+    }
     return map;
   }
 
@@ -3458,7 +3556,9 @@ class PharmaciesCompanion extends UpdateCompanion<PharmacyRow> {
           ..write('address: $address, ')
           ..write('guardPeriod: $guardPeriod, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('isSample: $isSample')
+          ..write('isSample: $isSample, ')
+          ..write('latitude: $latitude, ')
+          ..write('longitude: $longitude')
           ..write(')'))
         .toString();
   }
@@ -6452,6 +6552,8 @@ typedef $$PharmaciesTableCreateCompanionBuilder = PharmaciesCompanion Function({
   Value<String> guardPeriod,
   Value<DateTime> updatedAt,
   Value<bool> isSample,
+  Value<double?> latitude,
+  Value<double?> longitude,
 });
 typedef $$PharmaciesTableUpdateCompanionBuilder = PharmaciesCompanion Function({
   Value<int> id,
@@ -6462,6 +6564,8 @@ typedef $$PharmaciesTableUpdateCompanionBuilder = PharmaciesCompanion Function({
   Value<String> guardPeriod,
   Value<DateTime> updatedAt,
   Value<bool> isSample,
+  Value<double?> latitude,
+  Value<double?> longitude,
 });
 
 class $$PharmaciesTableFilterComposer
@@ -6510,6 +6614,16 @@ class $$PharmaciesTableFilterComposer
 
   ColumnFilters<bool> get isSample => $composableBuilder(
     column: $table.isSample,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get latitude => $composableBuilder(
+    column: $table.latitude,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get longitude => $composableBuilder(
+    column: $table.longitude,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -6562,6 +6676,16 @@ class $$PharmaciesTableOrderingComposer
     column: $table.isSample,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<double> get latitude => $composableBuilder(
+    column: $table.latitude,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get longitude => $composableBuilder(
+    column: $table.longitude,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$PharmaciesTableAnnotationComposer
@@ -6600,6 +6724,12 @@ class $$PharmaciesTableAnnotationComposer
 
   GeneratedColumn<bool> get isSample =>
       $composableBuilder(column: $table.isSample, builder: (column) => column);
+
+  GeneratedColumn<double> get latitude =>
+      $composableBuilder(column: $table.latitude, builder: (column) => column);
+
+  GeneratedColumn<double> get longitude =>
+      $composableBuilder(column: $table.longitude, builder: (column) => column);
 }
 
 class $$PharmaciesTableTableManager
@@ -6641,6 +6771,8 @@ class $$PharmaciesTableTableManager
                 Value<String> guardPeriod = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<bool> isSample = const Value.absent(),
+                Value<double?> latitude = const Value.absent(),
+                Value<double?> longitude = const Value.absent(),
               }) => PharmaciesCompanion(
                 id: id,
                 name: name,
@@ -6650,6 +6782,8 @@ class $$PharmaciesTableTableManager
                 guardPeriod: guardPeriod,
                 updatedAt: updatedAt,
                 isSample: isSample,
+                latitude: latitude,
+                longitude: longitude,
               ),
           createCompanionCallback:
               ({
@@ -6661,6 +6795,8 @@ class $$PharmaciesTableTableManager
                 Value<String> guardPeriod = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<bool> isSample = const Value.absent(),
+                Value<double?> latitude = const Value.absent(),
+                Value<double?> longitude = const Value.absent(),
               }) => PharmaciesCompanion.insert(
                 id: id,
                 name: name,
@@ -6670,6 +6806,8 @@ class $$PharmaciesTableTableManager
                 guardPeriod: guardPeriod,
                 updatedAt: updatedAt,
                 isSample: isSample,
+                latitude: latitude,
+                longitude: longitude,
               ),
           withReferenceMapper: (p0) => p0
               .map(

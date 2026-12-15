@@ -8,6 +8,8 @@ class Pharmacy {
     required this.guardPeriod,
     required this.updatedAt,
     required this.isSample,
+    this.latitude,
+    this.longitude,
   });
 
   final int id;
@@ -18,6 +20,10 @@ class Pharmacy {
   final String guardPeriod;
   final DateTime updatedAt;
   final bool isSample;
+  final double? latitude;
+  final double? longitude;
+
+  bool get hasPosition => latitude != null && longitude != null;
 }
 
 class PharmacyDraft {
@@ -28,6 +34,8 @@ class PharmacyDraft {
     required this.address,
     required this.guardPeriod,
     this.isSample = false,
+    this.latitude,
+    this.longitude,
   });
 
   final String name;
@@ -36,6 +44,8 @@ class PharmacyDraft {
   final String address;
   final String guardPeriod;
   final bool isSample;
+  final double? latitude;
+  final double? longitude;
 }
 
 class PharmacyImportException implements Exception {

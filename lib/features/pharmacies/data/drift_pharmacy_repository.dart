@@ -31,6 +31,8 @@ class DriftPharmacyRepository implements PharmacyRepository {
                     guardPeriod: row.guardPeriod,
                     updatedAt: row.updatedAt,
                     isSample: row.isSample,
+                    latitude: row.latitude,
+                    longitude: row.longitude,
                   ))
               .toList(),
         );
@@ -41,7 +43,13 @@ class DriftPharmacyRepository implements PharmacyRepository {
     final count = _db.pharmacies.id.count();
     final row = await (_db.selectOnly(_db.pharmacies)..addColumns([count]))
         .getSingle();
-    if ((row.read(count) ?? 0) > 0) return;
+    // Older installs were seeded with fictitious EXEMPLE entries: replace
+    // them with the bundled OpenStreetMap directory. User imports are kept.
+    final sample = await (_db.select(_db.pharmacies)
+          ..where((t) => t.isSample.equals(true))
+          ..limit(1))
+        .getSingleOrNull();
+    if ((row.read(count) ?? 0) > 0 && sample == null) return;
     final text = await rootBundle.loadString(assetPath);
     await importFromJson(text);
   }
@@ -66,6 +74,8 @@ class DriftPharmacyRepository implements PharmacyRepository {
               guardPeriod: Value(draft.guardPeriod),
               isSample: Value(draft.isSample),
               updatedAt: Value(now),
+              latitude: Value(draft.latitude),
+              longitude: Value(draft.longitude),
             ),
           );
         }
@@ -91,6 +101,8 @@ class DriftPharmacyRepository implements PharmacyRepository {
               'address': row.address,
               'guardPeriod': row.guardPeriod,
               'isSample': row.isSample,
+              if (row.latitude != null) 'lat': row.latitude,
+              if (row.longitude != null) 'lon': row.longitude,
             },
           )
           .toList(),
@@ -149,6 +161,8 @@ class DriftPharmacyRepository implements PharmacyRepository {
           address: required('address'),
           guardPeriod: (item['guardPeriod'] as String?)?.trim() ?? '',
           isSample: item['isSample'] == true,
+          latitude: (item['lat'] as num?)?.toDouble(),
+          longitude: (item['lon'] as num?)?.toDouble(),
         ),
       );
     }

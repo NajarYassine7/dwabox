@@ -128,6 +128,10 @@ class Pharmacies extends Table {
   TextColumn get guardPeriod => text().withDefault(const Constant(''))();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
   BoolColumn get isSample => boolean().withDefault(const Constant(false))();
+
+  /// Position from OpenStreetMap, used for the map link.
+  RealColumn get latitude => real().nullable()();
+  RealColumn get longitude => real().nullable()();
 }
 
 @DataClassName('SettingRow')
@@ -189,6 +193,8 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(medicines, medicines.photoPath);
             await m.addColumn(intakeSchedules, intakeSchedules.endDate);
             await m.createTable(appointments);
+            await m.addColumn(pharmacies, pharmacies.latitude);
+            await m.addColumn(pharmacies, pharmacies.longitude);
           }
         },
         beforeOpen: (details) async {

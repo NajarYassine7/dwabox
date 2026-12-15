@@ -125,6 +125,13 @@ class _PhotoField extends StatelessWidget {
   }
 }
 
+/// Phone numbers from OpenStreetMap are optional; '-' marks a missing one.
+bool _hasPhone(Pharmacy pharmacy) =>
+    RegExp(r'\d{6,}').hasMatch(pharmacy.phone.replaceAll(RegExp(r'\D'), ''));
+
+Uri _telUri(String phone) =>
+    Uri(scheme: 'tel', path: phone.replaceAll(RegExp(r'[^\d+]'), ''));
+
 Future<void> _openExternal(BuildContext context, Uri uri) async {
   final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
   if (!ok && context.mounted) {
@@ -137,6 +144,13 @@ Future<void> _openExternal(BuildContext context, Uri uri) async {
 /// OpenStreetMap search for a pharmacy. Sample entries only search their
 /// neighbourhood, since their names and addresses are fictitious.
 Uri _osmSearchUri(Pharmacy pharmacy) {
+  if (pharmacy.hasPosition) {
+    final lat = pharmacy.latitude!.toStringAsFixed(6);
+    final lon = pharmacy.longitude!.toStringAsFixed(6);
+    return Uri.parse(
+      'https://www.openstreetmap.org/?mlat=$lat&mlon=$lon#map=18/$lat/$lon',
+    );
+  }
   final query = pharmacy.isSample
       ? 'pharmacie ${pharmacy.neighborhood}, Maroc'
       : '${pharmacy.name}, ${pharmacy.address}, ${pharmacy.neighborhood}, Maroc';
