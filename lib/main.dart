@@ -1,8 +1,14 @@
+import 'dart:io';
+
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'core/clock/clock.dart';
 import 'core/legal.dart';
@@ -13,6 +19,7 @@ import 'features/auth/presentation/auth_screen.dart';
 import 'features/inventory/domain/expiry.dart';
 import 'features/inventory/domain/inventory_models.dart';
 import 'features/inventory/domain/stock_alerts.dart';
+import 'features/pharmacies/domain/pharmacy_models.dart';
 import 'features/pillbox/domain/pillbox_models.dart';
 import 'features/settings/domain/app_settings.dart';
 import 'features/sync/data/cloud_sync_service.dart';
@@ -21,6 +28,7 @@ import 'firebase_options.dart';
 part 'ui/alerts_part.dart';
 part 'ui/appointments_part.dart';
 part 'ui/history_part.dart';
+part 'ui/media_part.dart';
 part 'ui/schedule_part.dart';
 part 'ui/users_part.dart';
 
@@ -640,6 +648,7 @@ class _DwaBoxShellState extends ConsumerState<DwaBoxShell> {
     var expiryDate = medicine?.expiryDate ??
         (medicine == null ? DateTime.now().add(const Duration(days: 60)) : null);
     var categoryId = medicine?.categoryId;
+    var photoPath = medicine?.photoPath;
 
     final categories = [
       ...ref.read(categoriesProvider).asData?.value ?? const <Category>[],
@@ -778,6 +787,14 @@ class _DwaBoxShellState extends ConsumerState<DwaBoxShell> {
                       ],
                     ),
                   ),
+                  if (_photosSupported) ...[
+                    const SizedBox(height: 12),
+                    _PhotoField(
+                      path: photoPath,
+                      onChanged: (value) =>
+                          setDialogState(() => photoPath = value),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -804,6 +821,7 @@ class _DwaBoxShellState extends ConsumerState<DwaBoxShell> {
                     expiryDate: expiryDate,
                     lowStockThreshold:
                         int.tryParse(thresholdController.text.trim()) ?? 3,
+                    photoPath: photoPath,
                   );
                   try {
                     if (medicine == null) {
@@ -1468,18 +1486,21 @@ class _MedicineCard extends ConsumerWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 46,
-                    height: 46,
-                    decoration: BoxDecoration(
-                      color: visual.surface,
-                      borderRadius: BorderRadius.circular(14),
+                  if (_photoExists(medicine.photoPath))
+                    _MedicineThumbnail(path: medicine.photoPath!, size: 46)
+                  else
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        color: visual.surface,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(
+                        Icons.medication_outlined,
+                        color: visual.color,
+                      ),
                     ),
-                    child: Icon(
-                      Icons.medication_outlined,
-                      color: visual.color,
-                    ),
-                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -2113,6 +2134,8 @@ class _PharmaciesView extends ConsumerWidget {
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
+          const SizedBox(height: 12),
+          const _OnCallSourcesCard(),
           const SizedBox(height: 16),
           TextField(
             onChanged: (value) =>
@@ -2222,6 +2245,15 @@ class _PharmaciesView extends ConsumerWidget {
                               icon: Icons.info_outline,
                             ),
                         ],
+                      ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: () =>
+                              _openExternal(context, _osmSearchUri(pharmacy)),
+                          icon: const Icon(Icons.map_outlined, size: 18),
+                          label: const Text('Voir sur la carte'),
+                        ),
                       ),
                     ],
                   ),
