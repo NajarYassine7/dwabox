@@ -19,6 +19,7 @@ import 'features/auth/presentation/auth_screen.dart';
 import 'features/inventory/domain/expiry.dart';
 import 'features/inventory/domain/inventory_models.dart';
 import 'features/inventory/domain/stock_alerts.dart';
+import 'features/pharmacies/domain/guard_marks.dart';
 import 'features/pharmacies/domain/pharmacy_models.dart';
 import 'features/pillbox/domain/pillbox_models.dart';
 import 'features/settings/domain/app_settings.dart';
@@ -2086,6 +2087,13 @@ class _PharmaciesView extends ConsumerWidget {
     final pharmacies = ref.watch(filteredPharmaciesProvider);
     final filter = ref.watch(pharmacyFilterProvider);
     final neighborhoods = ref.watch(neighborhoodsProvider);
+    final today = ref.watch(todayProvider);
+    final isAdmin = ref.watch(isAdminProvider);
+    final marks = ref.watch(guardMarksProvider).asData?.value ?? const [];
+    final activeMarks = {
+      for (final mark in marks)
+        if (mark.isActiveOn(today)) mark.key: mark,
+    };
 
     return pharmacies.when(
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -2093,7 +2101,13 @@ class _PharmaciesView extends ConsumerWidget {
         message: 'Impossible de charger les pharmacies.',
         detail: _messageFor(error),
       ),
-      data: (list) => ListView(
+      // Pharmacies marked "de garde" today come first.
+      data: (unsorted) {
+        final list = [
+          ...unsorted.where((p) => activeMarks.containsKey(pharmacyKey(p))),
+          ...unsorted.where((p) => !activeMarks.containsKey(pharmacyKey(p))),
+        ];
+        return ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
         children: [
           Row(
@@ -2124,6 +2138,11 @@ class _PharmaciesView extends ConsumerWidget {
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
+          ),
+          const SizedBox(height: 12),
+          _GuardSummaryCard(
+            marks: activeMarks.values.toList(),
+            isAdmin: isAdmin,
           ),
           const SizedBox(height: 12),
           const _OnCallSourcesCard(),
@@ -2242,6 +2261,14 @@ class _PharmaciesView extends ConsumerWidget {
                               background: AppColors.warningSurface,
                               icon: Icons.nightlight_outlined,
                             ),
+                          if (activeMarks[pharmacyKey(pharmacy)]
+                              case final mark?)
+                            StatusPill(
+                              label: 'De garde jusqu’au ${_fmtDate(mark.to)}',
+                              foreground: AppColors.success,
+                              background: AppColors.successSurface,
+                              icon: Icons.local_hospital_outlined,
+                            ),
                           if (pharmacy.isSample)
                             const StatusPill(
                               label: 'EXEMPLE',
@@ -2251,9 +2278,28 @@ class _PharmaciesView extends ConsumerWidget {
                             ),
                         ],
                       ),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
+                      Wrap(
+                        alignment: WrapAlignment.end,
                         children: [
+                          if (isAdmin)
+                            TextButton.icon(
+                              onPressed: () => _editGuard(
+                                context,
+                                ref,
+                                pharmacy,
+                                marks,
+                                activeMarks.containsKey(pharmacyKey(pharmacy)),
+                              ),
+                              icon: const Icon(
+                                Icons.local_hospital_outlined,
+                                size: 18,
+                              ),
+                              label: Text(
+                                activeMarks.containsKey(pharmacyKey(pharmacy))
+                                    ? 'Retirer la garde'
+                                    : 'De garde',
+                              ),
+                            ),
                           if (_hasPhone(pharmacy) && !pharmacy.isSample)
                             TextButton.icon(
                               onPressed: () => _openExternal(
@@ -2281,8 +2327,77 @@ class _PharmaciesView extends ConsumerWidget {
             ],
           ],
         ],
-      ),
+        );
+      },
     );
+  }
+
+  Future<void> _editGuard(
+    BuildContext context,
+    WidgetRef ref,
+    Pharmacy pharmacy,
+    List<GuardMark> marks,
+    bool active,
+  ) async {
+    final today = ref.read(todayProvider);
+    DateTime? from;
+    DateTime? to;
+    if (!active) {
+      final choice = await showModalBottomSheet<String>(
+        context: context,
+        builder: (sheetContext) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                title: Text('${pharmacy.name} est de garde…'),
+                subtitle: Text(pharmacy.neighborhood),
+              ),
+              for (final (value, label) in const [
+                ('today', 'Aujourd’hui'),
+                ('night', 'Cette nuit (jusqu’à demain)'),
+                ('week', 'Pendant 7 jours'),
+                ('custom', 'Choisir les dates…'),
+              ])
+                ListTile(
+                  title: Text(label),
+                  onTap: () => Navigator.pop(sheetContext, value),
+                ),
+            ],
+          ),
+        ),
+      );
+      if (choice == null || !context.mounted) return;
+      DateTime plus(int days) =>
+          DateTime(today.year, today.month, today.day + days);
+      switch (choice) {
+        case 'today':
+          (from, to) = (today, today);
+        case 'night':
+          (from, to) = (today, plus(1));
+        case 'week':
+          (from, to) = (today, plus(6));
+        default:
+          final range = await showDateRangePicker(
+            context: context,
+            firstDate: today,
+            lastDate: plus(60),
+          );
+          if (range == null) return;
+          (from, to) = (range.start, range.end);
+      }
+    }
+    try {
+      await saveGuardMarks(
+        ref,
+        updateGuardMarks(marks, pharmacy, today: today, from: from, to: to),
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_messageFor(error))),
+      );
+    }
   }
 
   Future<void> _importJson(BuildContext context, WidgetRef ref) async {

@@ -210,6 +210,12 @@ class AppDatabase extends _$AppDatabase {
     return row?.value;
   }
 
+  Stream<String?> watchLocalValue(String key) {
+    return (select(appSettingsTable)..where((t) => t.key.equals(key)))
+        .watchSingleOrNull()
+        .map((row) => row?.value);
+  }
+
   Future<void> writeLocalValue(String key, String value) {
     return into(appSettingsTable).insertOnConflictUpdate(
       AppSettingsTableCompanion.insert(key: key, value: value),

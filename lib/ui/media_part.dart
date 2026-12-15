@@ -12,8 +12,9 @@ bool get _photosSupported => !kIsWeb;
 Future<String?> _pickMedicinePhoto(ImageSource source) async {
   final picked = await ImagePicker().pickImage(
     source: source,
-    maxWidth: 1280,
-    imageQuality: 80,
+    // Small enough to be shared through Firestore (~100 KB).
+    maxWidth: 900,
+    imageQuality: 60,
   );
   if (picked == null) return null;
   final directory = await getApplicationDocumentsDirectory();
@@ -194,6 +195,55 @@ class _OnCallSourcesCard extends StatelessWidget {
                 title: Text(label),
                 onTap: () => _openExternal(context, uri),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Pharmacies the household administrator marked as on call today.
+class _GuardSummaryCard extends StatelessWidget {
+  const _GuardSummaryCard({required this.marks, required this.isAdmin});
+
+  final List<GuardMark> marks;
+  final bool isAdmin;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              marks.isEmpty
+                  ? 'De garde aujourd’hui'
+                  : 'De garde aujourd’hui (${marks.length})',
+              style: theme.textTheme.titleSmall,
+            ),
+            const SizedBox(height: 4),
+            if (marks.isEmpty)
+              Text(
+                isAdmin
+                    ? 'Aucune pharmacie marquée. Vérifiez la garde (liens '
+                        'ci-dessous ou téléphone), puis touchez « De garde » '
+                        'sur la pharmacie : tout le foyer la verra.'
+                    : 'Aucune pharmacie marquée par l’administrateur du foyer.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              )
+            else
+              for (final mark in marks)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    '${mark.name} — ${mark.city}, jusqu’au ${_fmtDate(mark.to)}',
+                  ),
+                ),
           ],
         ),
       ),

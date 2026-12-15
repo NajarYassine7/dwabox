@@ -29,7 +29,12 @@ pilulier entre les membres d'un même foyer, avec des rôles.
   source officielle ouverte ne publie les gardes du jour au Maroc : l'onglet
   renvoie vers des listes externes (med.ma, Telecontact) à confirmer par
   téléphone.
-- **Photo** du médicament (appareil photo ou galerie), stockée sur l'appareil.
+- **Photo** du médicament (appareil photo ou galerie). Une copie compressée
+  (~100 Ko) est partagée avec le foyer via Firestore
+  (`medicines/{id}__photo`), sans Firebase Storage (payant).
+- **Gardes du jour** : l'administrateur vérifie la garde puis touche « De
+  garde » sur la pharmacie (aujourd'hui, cette nuit, 7 jours ou dates au
+  choix). Tout le foyer voit le badge et la pharmacie passe en tête de liste.
 - **Synchronisation** : miroir du cache SQLite vers Cloud Firestore, reprise
   hors ligne et fusion additive au retour du réseau.
 - **Tableau de bord** Material 3 : statistiques du foyer, progression des prises
@@ -87,7 +92,9 @@ flutter test
 
 ### Android
 
-L'application cible Android en priorité. Le NDK `28.2.13676358` est requis par
+L'application cible Android en priorité. `google-services.json` n'est pas
+nécessaire pour compiler : le plugin Google Services n'est appliqué que si le
+fichier est présent. Le NDK `28.2.13676358` est requis par
 les dépendances natives (SQLite). S'il manque :
 
 ```bash
@@ -177,7 +184,8 @@ households/{hid}/medicines/{id}   armoire partagée
 households/{hid}/familyMembers/{id}
 households/{hid}/schedules/{id}
 households/{hid}/doseLogs/{id}    id déterministe = scheduleRemoteId-date
-households/{hid}/appointments/{id} rendez-vous (écriture administrateur)
+households/{hid}/schedules/{id}   aussi les rendez-vous (kind = appointment)
+households/{hid}/settings/guards  pharmacies marquées de garde par l'admin
 households/{hid}/settings/app     préférences partagées
 householdCodes/{code}             code -> householdId (lecture connectée)
 ```
@@ -189,10 +197,11 @@ identifiant déterministe (`scheduleRemoteId-date`) et une clé unique locale
 `(scheduleId, date)`, ce qui rend l'enregistrement idempotent même si deux
 appareils valident la même prise.
 
-> **Après la mise à jour du schéma v3** : redéployez les règles
-> (`firebase deploy --only firestore:rules`) sinon la synchronisation des
-> rendez-vous est refusée. Seul le propriétaire du projet Firebase peut le
-> faire.
+> Les nouveautés (rendez-vous, photos, gardes) utilisent uniquement des
+> collections déjà autorisées par les règles en place : **aucun redéploiement
+> Firebase n'est nécessaire**. `android/app/google-services.json` est
+> facultatif : le build Android fonctionne sans lui, Firebase étant initialisé
+> depuis `lib/firebase_options.dart`.
 
 ## Synchronisation et mode hors ligne
 

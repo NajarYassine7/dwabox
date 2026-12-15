@@ -27,14 +27,19 @@ class SyncedInventoryRepository implements InventoryRepository {
     _cloud?.requireManage();
     final id = await _local.addMedicine(draft);
     await _cloud?.pushMedicine(id);
+    if (draft.photoPath != null) await _cloud?.pushMedicinePhoto(id);
     return id;
   }
 
   @override
   Future<void> updateMedicine(int id, MedicineDraft draft) async {
     _cloud?.requireManage();
+    final photoBefore = await _cloud?.photoPathForMedicine(id);
     await _local.updateMedicine(id, draft);
     await _cloud?.pushMedicine(id);
+    if (_cloud != null && photoBefore != draft.photoPath) {
+      await _cloud.pushMedicinePhoto(id);
+    }
   }
 
   @override

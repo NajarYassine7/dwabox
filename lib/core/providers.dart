@@ -14,6 +14,7 @@ import '../features/inventory/domain/inventory_filters.dart';
 import '../features/inventory/domain/inventory_models.dart';
 import '../features/inventory/domain/inventory_repository.dart';
 import '../features/pharmacies/data/drift_pharmacy_repository.dart';
+import '../features/pharmacies/domain/guard_marks.dart';
 import '../features/pharmacies/domain/pharmacy_models.dart';
 import '../features/pharmacies/domain/pharmacy_repository.dart';
 import '../features/pillbox/data/drift_pillbox_repository.dart';
@@ -366,6 +367,24 @@ final pharmaciesProvider = StreamProvider<List<Pharmacy>>((ref) async* {
   await repository.ensureSeededFromAsset();
   yield* repository.watchPharmacies();
 });
+
+final guardMarksProvider = StreamProvider<List<GuardMark>>((ref) {
+  return ref
+      .watch(databaseProvider)
+      .watchLocalValue(CloudSyncService.guardMarksKey)
+      .map(decodeGuardMarks);
+});
+
+/// Saves the on-call list locally, then shares it with the household.
+Future<void> saveGuardMarks(WidgetRef ref, List<GuardMark> marks) async {
+  final cloud = ref.read(cloudSyncProvider);
+  cloud?.requireManage();
+  final json = encodeGuardMarks(marks);
+  await ref
+      .read(databaseProvider)
+      .writeLocalValue(CloudSyncService.guardMarksKey, json);
+  await cloud?.pushGuardMarks(json);
+}
 
 final pharmacyLastUpdatedProvider = FutureProvider<DateTime?>((ref) async {
   // Re-read when the imported dataset changes.
