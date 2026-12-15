@@ -28,6 +28,22 @@ pilulier entre les membres d'un même foyer, avec des rôles.
   hors ligne et fusion additive au retour du réseau.
 - **Tableau de bord** Material 3 : statistiques du foyer, progression des prises
   du jour et médicaments à surveiller.
+- **Traitements** : nombre de prises par jour (1 à 6, horaires réglables),
+  durée du traitement facultative, rappel « prise 2/3 » et « jour 3/7 », message
+  des prises restantes après chaque validation, suppression proposée quand le
+  traitement est terminé. Les cases du pilulier repartent à zéro chaque jour,
+  même si l'application reste ouverte après minuit.
+- **Prises oubliées** : historique des 14 derniers jours (non prise ou
+  partielle), bouton « Historique » du pilulier.
+- **Alertes** : à l'ouverture (une fois par jour) et sur l'accueil, chaque
+  alerte nomme le médicament : périmé, expire bientôt, stock faible ou épuisé.
+- **Catégories** : choix dans la liste ou « Autre » pour en créer une, qui
+  devient une option pour les médicaments suivants.
+- **Utilisateurs** (administrateur) : page dédiée pour le code du foyer et les
+  rôles. Chaque compte du foyer apparaît directement dans le choix de la
+  personne lors de l'ajout d'un rappel ou d'un rendez-vous.
+- **Rendez-vous** : onglet RDV, rendez-vous par membre (objet, lieu, date,
+  notes), prochain rendez-vous affiché sur l'accueil.
 
 ## Rôles et matrice des droits
 
@@ -155,6 +171,7 @@ households/{hid}/medicines/{id}   armoire partagée
 households/{hid}/familyMembers/{id}
 households/{hid}/schedules/{id}
 households/{hid}/doseLogs/{id}    id déterministe = scheduleRemoteId-date
+households/{hid}/appointments/{id} rendez-vous (écriture administrateur)
 households/{hid}/settings/app     préférences partagées
 householdCodes/{code}             code -> householdId (lecture connectée)
 ```
@@ -165,6 +182,11 @@ prise ; un lecteur ne peut rien écrire. Les journaux de prise utilisent un
 identifiant déterministe (`scheduleRemoteId-date`) et une clé unique locale
 `(scheduleId, date)`, ce qui rend l'enregistrement idempotent même si deux
 appareils valident la même prise.
+
+> **Après la mise à jour du schéma v3** : redéployez les règles
+> (`firebase deploy --only firestore:rules`) sinon la synchronisation des
+> rendez-vous est refusée. Seul le propriétaire du projet Firebase peut le
+> faire.
 
 ## Synchronisation et mode hors ligne
 
