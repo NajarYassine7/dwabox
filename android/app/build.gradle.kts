@@ -1,10 +1,14 @@
 plugins {
     id("com.android.application")
-    // START: FlutterFire Configuration
-    id("com.google.gms.google-services")
-    // END: FlutterFire Configuration
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// FlutterFire: the app initialises Firebase from lib/firebase_options.dart,
+// so google-services.json (git-ignored) is optional. Apply the plugin only
+// when the file exists, so anyone can build the APK after cloning.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 android {
