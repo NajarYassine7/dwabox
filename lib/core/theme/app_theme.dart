@@ -17,17 +17,17 @@ class AppTheme {
     ).copyWith(
       primary: const Color(0xFF0F766E),
       onPrimary: Colors.white,
-      primaryContainer: const Color(0xFFCCFBF1),
+      primaryContainer: const Color(0xFFE2ECEA),
       onPrimaryContainer: const Color(0xFF064E43),
       secondary: const Color(0xFF0E7490),
       onSecondary: Colors.white,
-      secondaryContainer: const Color(0xFFCFFAFE),
+      secondaryContainer: const Color(0xFFE3EBEE),
       onSecondaryContainer: const Color(0xFF164E63),
-      surface: const Color(0xFFF6F9F8),
+      surface: const Color(0xFFF7F7F5),
       onSurface: const Color(0xFF15201D),
-      surfaceContainerHighest: const Color(0xFFE7EFEC),
+      surfaceContainerHighest: const Color(0xFFEDEDEA),
       outline: const Color(0xFF7C8B86),
-      outlineVariant: const Color(0xFFD5E1DD),
+      outlineVariant: const Color(0xFFE1E1DC),
       error: const Color(0xFFB3261E),
     );
 
@@ -83,7 +83,7 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(10),
           side: BorderSide(color: scheme.outlineVariant),
         ),
       ),
@@ -95,23 +95,23 @@ class AppTheme {
           vertical: 14,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(8),
           borderSide: BorderSide(color: scheme.outlineVariant),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(8),
           borderSide: BorderSide(color: scheme.outlineVariant),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(8),
           borderSide: BorderSide(color: scheme.primary, width: 1.6),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(8),
           borderSide: BorderSide(color: scheme.error),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(8),
           borderSide: BorderSide(color: scheme.error, width: 1.6),
         ),
       ),
@@ -120,7 +120,7 @@ class AppTheme {
         selectedColor: scheme.primaryContainer,
         side: BorderSide(color: scheme.outlineVariant),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: BorderRadius.circular(8),
         ),
         labelStyle: textTheme.labelLarge,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -129,7 +129,7 @@ class AppTheme {
         style: FilledButton.styleFrom(
           minimumSize: const Size(0, 48),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(8),
           ),
           textStyle: textTheme.labelLarge,
         ),
@@ -139,7 +139,7 @@ class AppTheme {
           minimumSize: const Size(0, 48),
           side: BorderSide(color: scheme.outlineVariant),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(8),
           ),
           textStyle: textTheme.labelLarge,
         ),
@@ -170,9 +170,9 @@ class AppTheme {
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: scheme.primary,
         foregroundColor: scheme.onPrimary,
-        elevation: 2,
+        elevation: 1,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(12),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
@@ -180,14 +180,14 @@ class AppTheme {
         backgroundColor: const Color(0xFF1F2D2A),
         contentTextStyle: textTheme.bodyMedium?.copyWith(color: Colors.white),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(8),
         ),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(12),
         ),
       ),
       dividerTheme: DividerThemeData(
@@ -198,13 +198,13 @@ class AppTheme {
       listTileTheme: ListTileThemeData(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(8),
         ),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: scheme.primary,
         linearTrackColor: scheme.surfaceContainerHighest,
-        linearMinHeight: 8,
+        linearMinHeight: 6,
       ),
     );
   }
