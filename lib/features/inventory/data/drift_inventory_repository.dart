@@ -57,6 +57,7 @@ class DriftInventoryRepository implements InventoryRepository {
             ),
             lowStockThreshold: Value(draft.lowStockThreshold.clamp(0, 9999)),
             remoteId: Value(newRemoteId()),
+            photoPath: Value(draft.photoPath),
           ),
         );
   }
@@ -73,6 +74,7 @@ class DriftInventoryRepository implements InventoryRepository {
         ),
         lowStockThreshold: Value(draft.lowStockThreshold.clamp(0, 9999)),
         updatedAt: Value(_clock.now()),
+        photoPath: Value(draft.photoPath),
       ),
     );
   }
@@ -137,6 +139,7 @@ class DriftInventoryRepository implements InventoryRepository {
       lowStockThreshold: row.lowStockThreshold,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
+      photoPath: row.photoPath,
     );
   }
 }

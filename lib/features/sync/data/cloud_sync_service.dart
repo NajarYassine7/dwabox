@@ -82,6 +82,18 @@ class CloudSyncService {
     await _pullSchedules();
     await _pullLogs();
     await _pullSettings();
+    await _optionalCollection(_pullAppointments);
+  }
+
+  /// Collections added after the first release are skipped, instead of
+  /// failing the whole sync, while the household's Firestore rules have not
+  /// been redeployed yet.
+  Future<void> _optionalCollection(Future<void> Function() action) async {
+    try {
+      await action();
+    } on FirebaseException catch (error) {
+      if (error.code != 'permission-denied') rethrow;
+    }
   }
 
   /// Prevents data from two households leaking into the same SQLite cache when
@@ -97,6 +109,7 @@ class CloudSyncService {
     if (previous != null) {
       await _db.transaction(() async {
         await _db.delete(_db.intakeLogs).go();
+        await _db.delete(_db.appointments).go();
         await _db.delete(_db.intakeSchedules).go();
         await _db.delete(_db.familyMembers).go();
         await _db.delete(_db.medicines).go();
@@ -125,6 +138,7 @@ class CloudSyncService {
     await _pushSchedules();
     await _pushLogs();
     await pushSettingsFromLocal();
+    await _optionalCollection(_pushAppointments);
   }
 
   // -------------------------------------------------------------------------
@@ -185,6 +199,7 @@ class CloudSyncService {
     await _collection('familyMembers').doc(remoteId).set({
       'name': row.name,
       'colorValue': row.colorValue,
+      'accountUid': row.accountUid,
       'createdAt': Timestamp.fromDate(row.createdAt),
       'updatedBy': _profile.uid,
     }, SetOptions(merge: true));
@@ -218,6 +233,8 @@ class CloudSyncService {
       'daysOfWeek': row.daysOfWeek,
       'doseLabel': row.doseLabel,
       'active': row.active,
+      'endDate':
+          row.endDate == null ? null : Timestamp.fromDate(row.endDate!),
       'createdAt': Timestamp.fromDate(row.createdAt),
       'updatedBy': _profile.uid,
     }, SetOptions(merge: true));
@@ -226,6 +243,47 @@ class CloudSyncService {
   Future<void> deleteSchedule(String remoteId) async {
     requireManage();
     await _collection('schedules').doc(remoteId).delete();
+  }
+
+  // -------------------------------------------------------------------------
+  // Appointments
+  // -------------------------------------------------------------------------
+
+  Future<void> pushAppointment(int id) async {
+    requireManage();
+    final row = await (_db.select(_db.appointments)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (row == null) return;
+    final memberRemoteId = await _memberRemoteId(row.memberId);
+    if (memberRemoteId == null) return;
+    var remoteId = row.remoteId;
+    if (remoteId == null || remoteId.isEmpty) {
+      remoteId = newRemoteId();
+      await (_db.update(_db.appointments)..where((t) => t.id.equals(row.id)))
+          .write(AppointmentsCompanion(remoteId: Value(remoteId)));
+    }
+    await _collection('appointments').doc(remoteId).set({
+      'memberRemoteId': memberRemoteId,
+      'title': row.title,
+      'location': row.location,
+      'scheduledAt': Timestamp.fromDate(row.scheduledAt),
+      'notes': row.notes,
+      'createdAt': Timestamp.fromDate(row.createdAt),
+      'updatedBy': _profile.uid,
+    }, SetOptions(merge: true));
+  }
+
+  Future<void> deleteAppointment(String remoteId) async {
+    requireManage();
+    await _collection('appointments').doc(remoteId).delete();
+  }
+
+  Future<String?> remoteIdForAppointment(int localId) async {
+    final row = await (_db.select(_db.appointments)
+          ..where((t) => t.id.equals(localId)))
+        .getSingleOrNull();
+    return row?.remoteId;
   }
 
   // -------------------------------------------------------------------------
@@ -442,6 +500,13 @@ class CloudSyncService {
     }
   }
 
+  Future<void> _pushAppointments() async {
+    final rows = await _db.select(_db.appointments).get();
+    for (final row in rows) {
+      await pushAppointment(row.id);
+    }
+  }
+
   Future<void> _pushLogs() async {
     final rows = await _db.select(_db.intakeLogs).get();
     for (final row in rows) {
@@ -463,6 +528,7 @@ class CloudSyncService {
       final name = (data['name'] as String?)?.trim();
       if (name == null || name.isEmpty) continue;
       final colorValue = data['colorValue'] as int?;
+      final accountUid = data['accountUid'] as String?;
       final createdAt = _asDate(data['createdAt']) ?? DateTime.now();
       if (existing == null) {
         await _db.into(_db.familyMembers).insert(
@@ -471,6 +537,7 @@ class CloudSyncService {
                 colorValue: Value(colorValue),
                 createdAt: Value(createdAt),
                 remoteId: Value(doc.id),
+                accountUid: Value(accountUid),
               ),
             );
       } else {
@@ -480,6 +547,7 @@ class CloudSyncService {
           FamilyMembersCompanion(
             name: Value(name),
             colorValue: Value(colorValue),
+            accountUid: Value(accountUid),
           ),
         );
       }
@@ -567,6 +635,7 @@ class CloudSyncService {
                 active: Value(data['active'] as bool? ?? true),
                 createdAt: Value(_asDate(data['createdAt']) ?? DateTime.now()),
                 remoteId: Value(doc.id),
+                endDate: Value(_asDate(data['endDate'])),
               ),
             );
       } else {
@@ -581,6 +650,7 @@ class CloudSyncService {
             daysOfWeek: Value(daysOfWeek.clamp(0, 127)),
             doseLabel: Value(data['doseLabel'] as String?),
             active: Value(data['active'] as bool? ?? true),
+            endDate: Value(_asDate(data['endDate'])),
           ),
         );
       }
@@ -639,6 +709,55 @@ class CloudSyncService {
               remoteId: Value(doc.id),
             ),
           );
+    }
+  }
+
+  Future<void> _pullAppointments() async {
+    final snapshot = await _collection('appointments').get();
+    for (final doc in snapshot.docs) {
+      final data = doc.data();
+      final memberRemoteId = data['memberRemoteId'] as String?;
+      final title = (data['title'] as String?)?.trim();
+      final scheduledAt = _asDate(data['scheduledAt']);
+      if (memberRemoteId == null ||
+          title == null ||
+          title.isEmpty ||
+          scheduledAt == null) {
+        continue;
+      }
+      final member = await (_db.select(_db.familyMembers)
+            ..where((t) => t.remoteId.equals(memberRemoteId)))
+          .getSingleOrNull();
+      if (member == null) continue;
+      final existing = await (_db.select(_db.appointments)
+            ..where((t) => t.remoteId.equals(doc.id)))
+          .getSingleOrNull();
+      if (existing == null) {
+        await _db.into(_db.appointments).insert(
+              AppointmentsCompanion.insert(
+                memberId: member.id,
+                title: title,
+                scheduledAt: scheduledAt,
+                location: Value(data['location'] as String?),
+                notes: Value(data['notes'] as String?),
+                createdAt:
+                    Value(_asDate(data['createdAt']) ?? DateTime.now()),
+                remoteId: Value(doc.id),
+              ),
+            );
+      } else {
+        await (_db.update(_db.appointments)
+              ..where((t) => t.id.equals(existing.id)))
+            .write(
+          AppointmentsCompanion(
+            memberId: Value(member.id),
+            title: Value(title),
+            scheduledAt: Value(scheduledAt),
+            location: Value(data['location'] as String?),
+            notes: Value(data['notes'] as String?),
+          ),
+        );
+      }
     }
   }
 

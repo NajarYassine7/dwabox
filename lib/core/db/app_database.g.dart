@@ -69,6 +69,17 @@ class $FamilyMembersTable extends FamilyMembers
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _accountUidMeta = const VerificationMeta(
+    'accountUid',
+  );
+  @override
+  late final GeneratedColumn<String> accountUid = GeneratedColumn<String>(
+    'account_uid',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -76,6 +87,7 @@ class $FamilyMembersTable extends FamilyMembers
     colorValue,
     createdAt,
     remoteId,
+    accountUid,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -118,6 +130,12 @@ class $FamilyMembersTable extends FamilyMembers
         remoteId.isAcceptableOrUnknown(data['remote_id']!, _remoteIdMeta),
       );
     }
+    if (data.containsKey('account_uid')) {
+      context.handle(
+        _accountUidMeta,
+        accountUid.isAcceptableOrUnknown(data['account_uid']!, _accountUidMeta),
+      );
+    }
     return context;
   }
 
@@ -147,6 +165,10 @@ class $FamilyMembersTable extends FamilyMembers
         DriftSqlType.string,
         data['${effectivePrefix}remote_id'],
       ),
+      accountUid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_uid'],
+      ),
     );
   }
 
@@ -164,12 +186,16 @@ class FamilyMemberRow extends DataClass implements Insertable<FamilyMemberRow> {
 
   /// Cloud Firestore document id. Null until the row is pushed.
   final String? remoteId;
+
+  /// Firebase uid when this pillbox profile represents a household account.
+  final String? accountUid;
   const FamilyMemberRow({
     required this.id,
     required this.name,
     this.colorValue,
     required this.createdAt,
     this.remoteId,
+    this.accountUid,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -182,6 +208,9 @@ class FamilyMemberRow extends DataClass implements Insertable<FamilyMemberRow> {
     map['created_at'] = Variable<DateTime>(createdAt);
     if (!nullToAbsent || remoteId != null) {
       map['remote_id'] = Variable<String>(remoteId);
+    }
+    if (!nullToAbsent || accountUid != null) {
+      map['account_uid'] = Variable<String>(accountUid);
     }
     return map;
   }
@@ -197,6 +226,9 @@ class FamilyMemberRow extends DataClass implements Insertable<FamilyMemberRow> {
       remoteId: remoteId == null && nullToAbsent
           ? const Value.absent()
           : Value(remoteId),
+      accountUid: accountUid == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accountUid),
     );
   }
 
@@ -211,6 +243,7 @@ class FamilyMemberRow extends DataClass implements Insertable<FamilyMemberRow> {
       colorValue: serializer.fromJson<int?>(json['colorValue']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       remoteId: serializer.fromJson<String?>(json['remoteId']),
+      accountUid: serializer.fromJson<String?>(json['accountUid']),
     );
   }
   @override
@@ -222,6 +255,7 @@ class FamilyMemberRow extends DataClass implements Insertable<FamilyMemberRow> {
       'colorValue': serializer.toJson<int?>(colorValue),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'remoteId': serializer.toJson<String?>(remoteId),
+      'accountUid': serializer.toJson<String?>(accountUid),
     };
   }
 
@@ -231,12 +265,14 @@ class FamilyMemberRow extends DataClass implements Insertable<FamilyMemberRow> {
     Value<int?> colorValue = const Value.absent(),
     DateTime? createdAt,
     Value<String?> remoteId = const Value.absent(),
+    Value<String?> accountUid = const Value.absent(),
   }) => FamilyMemberRow(
     id: id ?? this.id,
     name: name ?? this.name,
     colorValue: colorValue.present ? colorValue.value : this.colorValue,
     createdAt: createdAt ?? this.createdAt,
     remoteId: remoteId.present ? remoteId.value : this.remoteId,
+    accountUid: accountUid.present ? accountUid.value : this.accountUid,
   );
   FamilyMemberRow copyWithCompanion(FamilyMembersCompanion data) {
     return FamilyMemberRow(
@@ -247,6 +283,9 @@ class FamilyMemberRow extends DataClass implements Insertable<FamilyMemberRow> {
           : this.colorValue,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
+      accountUid: data.accountUid.present
+          ? data.accountUid.value
+          : this.accountUid,
     );
   }
 
@@ -257,13 +296,15 @@ class FamilyMemberRow extends DataClass implements Insertable<FamilyMemberRow> {
           ..write('name: $name, ')
           ..write('colorValue: $colorValue, ')
           ..write('createdAt: $createdAt, ')
-          ..write('remoteId: $remoteId')
+          ..write('remoteId: $remoteId, ')
+          ..write('accountUid: $accountUid')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, name, colorValue, createdAt, remoteId);
+  int get hashCode =>
+      Object.hash(id, name, colorValue, createdAt, remoteId, accountUid);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -272,7 +313,8 @@ class FamilyMemberRow extends DataClass implements Insertable<FamilyMemberRow> {
           other.name == this.name &&
           other.colorValue == this.colorValue &&
           other.createdAt == this.createdAt &&
-          other.remoteId == this.remoteId);
+          other.remoteId == this.remoteId &&
+          other.accountUid == this.accountUid);
 }
 
 class FamilyMembersCompanion extends UpdateCompanion<FamilyMemberRow> {
@@ -281,12 +323,14 @@ class FamilyMembersCompanion extends UpdateCompanion<FamilyMemberRow> {
   final Value<int?> colorValue;
   final Value<DateTime> createdAt;
   final Value<String?> remoteId;
+  final Value<String?> accountUid;
   const FamilyMembersCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
     this.colorValue = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.remoteId = const Value.absent(),
+    this.accountUid = const Value.absent(),
   });
   FamilyMembersCompanion.insert({
     this.id = const Value.absent(),
@@ -294,6 +338,7 @@ class FamilyMembersCompanion extends UpdateCompanion<FamilyMemberRow> {
     this.colorValue = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.remoteId = const Value.absent(),
+    this.accountUid = const Value.absent(),
   }) : name = Value(name);
   static Insertable<FamilyMemberRow> custom({
     Expression<int>? id,
@@ -301,6 +346,7 @@ class FamilyMembersCompanion extends UpdateCompanion<FamilyMemberRow> {
     Expression<int>? colorValue,
     Expression<DateTime>? createdAt,
     Expression<String>? remoteId,
+    Expression<String>? accountUid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -308,6 +354,7 @@ class FamilyMembersCompanion extends UpdateCompanion<FamilyMemberRow> {
       if (colorValue != null) 'color_value': colorValue,
       if (createdAt != null) 'created_at': createdAt,
       if (remoteId != null) 'remote_id': remoteId,
+      if (accountUid != null) 'account_uid': accountUid,
     });
   }
 
@@ -317,6 +364,7 @@ class FamilyMembersCompanion extends UpdateCompanion<FamilyMemberRow> {
     Value<int?>? colorValue,
     Value<DateTime>? createdAt,
     Value<String?>? remoteId,
+    Value<String?>? accountUid,
   }) {
     return FamilyMembersCompanion(
       id: id ?? this.id,
@@ -324,6 +372,7 @@ class FamilyMembersCompanion extends UpdateCompanion<FamilyMemberRow> {
       colorValue: colorValue ?? this.colorValue,
       createdAt: createdAt ?? this.createdAt,
       remoteId: remoteId ?? this.remoteId,
+      accountUid: accountUid ?? this.accountUid,
     );
   }
 
@@ -345,6 +394,9 @@ class FamilyMembersCompanion extends UpdateCompanion<FamilyMemberRow> {
     if (remoteId.present) {
       map['remote_id'] = Variable<String>(remoteId.value);
     }
+    if (accountUid.present) {
+      map['account_uid'] = Variable<String>(accountUid.value);
+    }
     return map;
   }
 
@@ -355,7 +407,8 @@ class FamilyMembersCompanion extends UpdateCompanion<FamilyMemberRow> {
           ..write('name: $name, ')
           ..write('colorValue: $colorValue, ')
           ..write('createdAt: $createdAt, ')
-          ..write('remoteId: $remoteId')
+          ..write('remoteId: $remoteId, ')
+          ..write('accountUid: $accountUid')
           ..write(')'))
         .toString();
   }
@@ -728,6 +781,17 @@ class $MedicinesTable extends Medicines
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _photoPathMeta = const VerificationMeta(
+    'photoPath',
+  );
+  @override
+  late final GeneratedColumn<String> photoPath = GeneratedColumn<String>(
+    'photo_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -739,6 +803,7 @@ class $MedicinesTable extends Medicines
     createdAt,
     updatedAt,
     remoteId,
+    photoPath,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -808,6 +873,12 @@ class $MedicinesTable extends Medicines
         remoteId.isAcceptableOrUnknown(data['remote_id']!, _remoteIdMeta),
       );
     }
+    if (data.containsKey('photo_path')) {
+      context.handle(
+        _photoPathMeta,
+        photoPath.isAcceptableOrUnknown(data['photo_path']!, _photoPathMeta),
+      );
+    }
     return context;
   }
 
@@ -853,6 +924,10 @@ class $MedicinesTable extends Medicines
         DriftSqlType.string,
         data['${effectivePrefix}remote_id'],
       ),
+      photoPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}photo_path'],
+      ),
     );
   }
 
@@ -874,6 +949,9 @@ class MedicineRow extends DataClass implements Insertable<MedicineRow> {
 
   /// Cloud Firestore document id. Null until the row is pushed.
   final String? remoteId;
+
+  /// Local file path of a photo of the box (device only, not synced).
+  final String? photoPath;
   const MedicineRow({
     required this.id,
     required this.name,
@@ -884,6 +962,7 @@ class MedicineRow extends DataClass implements Insertable<MedicineRow> {
     required this.createdAt,
     required this.updatedAt,
     this.remoteId,
+    this.photoPath,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -902,6 +981,9 @@ class MedicineRow extends DataClass implements Insertable<MedicineRow> {
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || remoteId != null) {
       map['remote_id'] = Variable<String>(remoteId);
+    }
+    if (!nullToAbsent || photoPath != null) {
+      map['photo_path'] = Variable<String>(photoPath);
     }
     return map;
   }
@@ -923,6 +1005,9 @@ class MedicineRow extends DataClass implements Insertable<MedicineRow> {
       remoteId: remoteId == null && nullToAbsent
           ? const Value.absent()
           : Value(remoteId),
+      photoPath: photoPath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(photoPath),
     );
   }
 
@@ -941,6 +1026,7 @@ class MedicineRow extends DataClass implements Insertable<MedicineRow> {
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       remoteId: serializer.fromJson<String?>(json['remoteId']),
+      photoPath: serializer.fromJson<String?>(json['photoPath']),
     );
   }
   @override
@@ -956,6 +1042,7 @@ class MedicineRow extends DataClass implements Insertable<MedicineRow> {
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'remoteId': serializer.toJson<String?>(remoteId),
+      'photoPath': serializer.toJson<String?>(photoPath),
     };
   }
 
@@ -969,6 +1056,7 @@ class MedicineRow extends DataClass implements Insertable<MedicineRow> {
     DateTime? createdAt,
     DateTime? updatedAt,
     Value<String?> remoteId = const Value.absent(),
+    Value<String?> photoPath = const Value.absent(),
   }) => MedicineRow(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -979,6 +1067,7 @@ class MedicineRow extends DataClass implements Insertable<MedicineRow> {
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     remoteId: remoteId.present ? remoteId.value : this.remoteId,
+    photoPath: photoPath.present ? photoPath.value : this.photoPath,
   );
   MedicineRow copyWithCompanion(MedicinesCompanion data) {
     return MedicineRow(
@@ -997,6 +1086,7 @@ class MedicineRow extends DataClass implements Insertable<MedicineRow> {
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
+      photoPath: data.photoPath.present ? data.photoPath.value : this.photoPath,
     );
   }
 
@@ -1011,7 +1101,8 @@ class MedicineRow extends DataClass implements Insertable<MedicineRow> {
           ..write('lowStockThreshold: $lowStockThreshold, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('remoteId: $remoteId')
+          ..write('remoteId: $remoteId, ')
+          ..write('photoPath: $photoPath')
           ..write(')'))
         .toString();
   }
@@ -1027,6 +1118,7 @@ class MedicineRow extends DataClass implements Insertable<MedicineRow> {
     createdAt,
     updatedAt,
     remoteId,
+    photoPath,
   );
   @override
   bool operator ==(Object other) =>
@@ -1040,7 +1132,8 @@ class MedicineRow extends DataClass implements Insertable<MedicineRow> {
           other.lowStockThreshold == this.lowStockThreshold &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
-          other.remoteId == this.remoteId);
+          other.remoteId == this.remoteId &&
+          other.photoPath == this.photoPath);
 }
 
 class MedicinesCompanion extends UpdateCompanion<MedicineRow> {
@@ -1053,6 +1146,7 @@ class MedicinesCompanion extends UpdateCompanion<MedicineRow> {
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<String?> remoteId;
+  final Value<String?> photoPath;
   const MedicinesCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -1063,6 +1157,7 @@ class MedicinesCompanion extends UpdateCompanion<MedicineRow> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.remoteId = const Value.absent(),
+    this.photoPath = const Value.absent(),
   });
   MedicinesCompanion.insert({
     this.id = const Value.absent(),
@@ -1074,6 +1169,7 @@ class MedicinesCompanion extends UpdateCompanion<MedicineRow> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.remoteId = const Value.absent(),
+    this.photoPath = const Value.absent(),
   }) : name = Value(name);
   static Insertable<MedicineRow> custom({
     Expression<int>? id,
@@ -1085,6 +1181,7 @@ class MedicinesCompanion extends UpdateCompanion<MedicineRow> {
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<String>? remoteId,
+    Expression<String>? photoPath,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1096,6 +1193,7 @@ class MedicinesCompanion extends UpdateCompanion<MedicineRow> {
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (remoteId != null) 'remote_id': remoteId,
+      if (photoPath != null) 'photo_path': photoPath,
     });
   }
 
@@ -1109,6 +1207,7 @@ class MedicinesCompanion extends UpdateCompanion<MedicineRow> {
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<String?>? remoteId,
+    Value<String?>? photoPath,
   }) {
     return MedicinesCompanion(
       id: id ?? this.id,
@@ -1120,6 +1219,7 @@ class MedicinesCompanion extends UpdateCompanion<MedicineRow> {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       remoteId: remoteId ?? this.remoteId,
+      photoPath: photoPath ?? this.photoPath,
     );
   }
 
@@ -1153,6 +1253,9 @@ class MedicinesCompanion extends UpdateCompanion<MedicineRow> {
     if (remoteId.present) {
       map['remote_id'] = Variable<String>(remoteId.value);
     }
+    if (photoPath.present) {
+      map['photo_path'] = Variable<String>(photoPath.value);
+    }
     return map;
   }
 
@@ -1167,7 +1270,8 @@ class MedicinesCompanion extends UpdateCompanion<MedicineRow> {
           ..write('lowStockThreshold: $lowStockThreshold, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('remoteId: $remoteId')
+          ..write('remoteId: $remoteId, ')
+          ..write('photoPath: $photoPath')
           ..write(')'))
         .toString();
   }
@@ -1303,6 +1407,17 @@ class $IntakeSchedulesTable extends IntakeSchedules
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _endDateMeta = const VerificationMeta(
+    'endDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> endDate = GeneratedColumn<DateTime>(
+    'end_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1315,6 +1430,7 @@ class $IntakeSchedulesTable extends IntakeSchedules
     active,
     createdAt,
     remoteId,
+    endDate,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1399,6 +1515,12 @@ class $IntakeSchedulesTable extends IntakeSchedules
         remoteId.isAcceptableOrUnknown(data['remote_id']!, _remoteIdMeta),
       );
     }
+    if (data.containsKey('end_date')) {
+      context.handle(
+        _endDateMeta,
+        endDate.isAcceptableOrUnknown(data['end_date']!, _endDateMeta),
+      );
+    }
     return context;
   }
 
@@ -1448,6 +1570,10 @@ class $IntakeSchedulesTable extends IntakeSchedules
         DriftSqlType.string,
         data['${effectivePrefix}remote_id'],
       ),
+      endDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}end_date'],
+      ),
     );
   }
 
@@ -1477,6 +1603,9 @@ class IntakeScheduleRow extends DataClass
 
   /// Cloud Firestore document id. Null until the row is pushed.
   final String? remoteId;
+
+  /// Last day of the treatment (inclusive). Null means no end date.
+  final DateTime? endDate;
   const IntakeScheduleRow({
     required this.id,
     required this.memberId,
@@ -1488,6 +1617,7 @@ class IntakeScheduleRow extends DataClass
     required this.active,
     required this.createdAt,
     this.remoteId,
+    this.endDate,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1505,6 +1635,9 @@ class IntakeScheduleRow extends DataClass
     map['created_at'] = Variable<DateTime>(createdAt);
     if (!nullToAbsent || remoteId != null) {
       map['remote_id'] = Variable<String>(remoteId);
+    }
+    if (!nullToAbsent || endDate != null) {
+      map['end_date'] = Variable<DateTime>(endDate);
     }
     return map;
   }
@@ -1525,6 +1658,9 @@ class IntakeScheduleRow extends DataClass
       remoteId: remoteId == null && nullToAbsent
           ? const Value.absent()
           : Value(remoteId),
+      endDate: endDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(endDate),
     );
   }
 
@@ -1544,6 +1680,7 @@ class IntakeScheduleRow extends DataClass
       active: serializer.fromJson<bool>(json['active']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       remoteId: serializer.fromJson<String?>(json['remoteId']),
+      endDate: serializer.fromJson<DateTime?>(json['endDate']),
     );
   }
   @override
@@ -1560,6 +1697,7 @@ class IntakeScheduleRow extends DataClass
       'active': serializer.toJson<bool>(active),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'remoteId': serializer.toJson<String?>(remoteId),
+      'endDate': serializer.toJson<DateTime?>(endDate),
     };
   }
 
@@ -1574,6 +1712,7 @@ class IntakeScheduleRow extends DataClass
     bool? active,
     DateTime? createdAt,
     Value<String?> remoteId = const Value.absent(),
+    Value<DateTime?> endDate = const Value.absent(),
   }) => IntakeScheduleRow(
     id: id ?? this.id,
     memberId: memberId ?? this.memberId,
@@ -1585,6 +1724,7 @@ class IntakeScheduleRow extends DataClass
     active: active ?? this.active,
     createdAt: createdAt ?? this.createdAt,
     remoteId: remoteId.present ? remoteId.value : this.remoteId,
+    endDate: endDate.present ? endDate.value : this.endDate,
   );
   IntakeScheduleRow copyWithCompanion(IntakeSchedulesCompanion data) {
     return IntakeScheduleRow(
@@ -1604,6 +1744,7 @@ class IntakeScheduleRow extends DataClass
       active: data.active.present ? data.active.value : this.active,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
+      endDate: data.endDate.present ? data.endDate.value : this.endDate,
     );
   }
 
@@ -1619,7 +1760,8 @@ class IntakeScheduleRow extends DataClass
           ..write('doseLabel: $doseLabel, ')
           ..write('active: $active, ')
           ..write('createdAt: $createdAt, ')
-          ..write('remoteId: $remoteId')
+          ..write('remoteId: $remoteId, ')
+          ..write('endDate: $endDate')
           ..write(')'))
         .toString();
   }
@@ -1636,6 +1778,7 @@ class IntakeScheduleRow extends DataClass
     active,
     createdAt,
     remoteId,
+    endDate,
   );
   @override
   bool operator ==(Object other) =>
@@ -1650,7 +1793,8 @@ class IntakeScheduleRow extends DataClass
           other.doseLabel == this.doseLabel &&
           other.active == this.active &&
           other.createdAt == this.createdAt &&
-          other.remoteId == this.remoteId);
+          other.remoteId == this.remoteId &&
+          other.endDate == this.endDate);
 }
 
 class IntakeSchedulesCompanion extends UpdateCompanion<IntakeScheduleRow> {
@@ -1664,6 +1808,7 @@ class IntakeSchedulesCompanion extends UpdateCompanion<IntakeScheduleRow> {
   final Value<bool> active;
   final Value<DateTime> createdAt;
   final Value<String?> remoteId;
+  final Value<DateTime?> endDate;
   const IntakeSchedulesCompanion({
     this.id = const Value.absent(),
     this.memberId = const Value.absent(),
@@ -1675,6 +1820,7 @@ class IntakeSchedulesCompanion extends UpdateCompanion<IntakeScheduleRow> {
     this.active = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.remoteId = const Value.absent(),
+    this.endDate = const Value.absent(),
   });
   IntakeSchedulesCompanion.insert({
     this.id = const Value.absent(),
@@ -1687,6 +1833,7 @@ class IntakeSchedulesCompanion extends UpdateCompanion<IntakeScheduleRow> {
     this.active = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.remoteId = const Value.absent(),
+    this.endDate = const Value.absent(),
   }) : memberId = Value(memberId),
        medicineId = Value(medicineId),
        slot = Value(slot),
@@ -1702,6 +1849,7 @@ class IntakeSchedulesCompanion extends UpdateCompanion<IntakeScheduleRow> {
     Expression<bool>? active,
     Expression<DateTime>? createdAt,
     Expression<String>? remoteId,
+    Expression<DateTime>? endDate,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1714,6 +1862,7 @@ class IntakeSchedulesCompanion extends UpdateCompanion<IntakeScheduleRow> {
       if (active != null) 'active': active,
       if (createdAt != null) 'created_at': createdAt,
       if (remoteId != null) 'remote_id': remoteId,
+      if (endDate != null) 'end_date': endDate,
     });
   }
 
@@ -1728,6 +1877,7 @@ class IntakeSchedulesCompanion extends UpdateCompanion<IntakeScheduleRow> {
     Value<bool>? active,
     Value<DateTime>? createdAt,
     Value<String?>? remoteId,
+    Value<DateTime?>? endDate,
   }) {
     return IntakeSchedulesCompanion(
       id: id ?? this.id,
@@ -1740,6 +1890,7 @@ class IntakeSchedulesCompanion extends UpdateCompanion<IntakeScheduleRow> {
       active: active ?? this.active,
       createdAt: createdAt ?? this.createdAt,
       remoteId: remoteId ?? this.remoteId,
+      endDate: endDate ?? this.endDate,
     );
   }
 
@@ -1776,6 +1927,9 @@ class IntakeSchedulesCompanion extends UpdateCompanion<IntakeScheduleRow> {
     if (remoteId.present) {
       map['remote_id'] = Variable<String>(remoteId.value);
     }
+    if (endDate.present) {
+      map['end_date'] = Variable<DateTime>(endDate.value);
+    }
     return map;
   }
 
@@ -1791,7 +1945,8 @@ class IntakeSchedulesCompanion extends UpdateCompanion<IntakeScheduleRow> {
           ..write('doseLabel: $doseLabel, ')
           ..write('active: $active, ')
           ..write('createdAt: $createdAt, ')
-          ..write('remoteId: $remoteId')
+          ..write('remoteId: $remoteId, ')
+          ..write('endDate: $endDate')
           ..write(')'))
         .toString();
   }
@@ -2269,6 +2424,519 @@ class IntakeLogsCompanion extends UpdateCompanion<IntakeLogRow> {
           ..write('date: $date, ')
           ..write('takenAt: $takenAt, ')
           ..write('quantityDelta: $quantityDelta, ')
+          ..write('remoteId: $remoteId')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AppointmentsTable extends Appointments
+    with TableInfo<$AppointmentsTable, AppointmentRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AppointmentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _memberIdMeta = const VerificationMeta(
+    'memberId',
+  );
+  @override
+  late final GeneratedColumn<int> memberId = GeneratedColumn<int>(
+    'member_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES family_members (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 120,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _locationMeta = const VerificationMeta(
+    'location',
+  );
+  @override
+  late final GeneratedColumn<String> location = GeneratedColumn<String>(
+    'location',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _scheduledAtMeta = const VerificationMeta(
+    'scheduledAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> scheduledAt = GeneratedColumn<DateTime>(
+    'scheduled_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _notesMeta = const VerificationMeta('notes');
+  @override
+  late final GeneratedColumn<String> notes = GeneratedColumn<String>(
+    'notes',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _remoteIdMeta = const VerificationMeta(
+    'remoteId',
+  );
+  @override
+  late final GeneratedColumn<String> remoteId = GeneratedColumn<String>(
+    'remote_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    memberId,
+    title,
+    location,
+    scheduledAt,
+    notes,
+    createdAt,
+    remoteId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'appointments';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AppointmentRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('member_id')) {
+      context.handle(
+        _memberIdMeta,
+        memberId.isAcceptableOrUnknown(data['member_id']!, _memberIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_memberIdMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('location')) {
+      context.handle(
+        _locationMeta,
+        location.isAcceptableOrUnknown(data['location']!, _locationMeta),
+      );
+    }
+    if (data.containsKey('scheduled_at')) {
+      context.handle(
+        _scheduledAtMeta,
+        scheduledAt.isAcceptableOrUnknown(
+          data['scheduled_at']!,
+          _scheduledAtMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_scheduledAtMeta);
+    }
+    if (data.containsKey('notes')) {
+      context.handle(
+        _notesMeta,
+        notes.isAcceptableOrUnknown(data['notes']!, _notesMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('remote_id')) {
+      context.handle(
+        _remoteIdMeta,
+        remoteId.isAcceptableOrUnknown(data['remote_id']!, _remoteIdMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AppointmentRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AppointmentRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      memberId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}member_id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      location: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}location'],
+      ),
+      scheduledAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}scheduled_at'],
+      )!,
+      notes: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}notes'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      remoteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_id'],
+      ),
+    );
+  }
+
+  @override
+  $AppointmentsTable createAlias(String alias) {
+    return $AppointmentsTable(attachedDatabase, alias);
+  }
+}
+
+class AppointmentRow extends DataClass implements Insertable<AppointmentRow> {
+  final int id;
+  final int memberId;
+  final String title;
+  final String? location;
+  final DateTime scheduledAt;
+  final String? notes;
+  final DateTime createdAt;
+
+  /// Cloud Firestore document id. Null until the row is pushed.
+  final String? remoteId;
+  const AppointmentRow({
+    required this.id,
+    required this.memberId,
+    required this.title,
+    this.location,
+    required this.scheduledAt,
+    this.notes,
+    required this.createdAt,
+    this.remoteId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['member_id'] = Variable<int>(memberId);
+    map['title'] = Variable<String>(title);
+    if (!nullToAbsent || location != null) {
+      map['location'] = Variable<String>(location);
+    }
+    map['scheduled_at'] = Variable<DateTime>(scheduledAt);
+    if (!nullToAbsent || notes != null) {
+      map['notes'] = Variable<String>(notes);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || remoteId != null) {
+      map['remote_id'] = Variable<String>(remoteId);
+    }
+    return map;
+  }
+
+  AppointmentsCompanion toCompanion(bool nullToAbsent) {
+    return AppointmentsCompanion(
+      id: Value(id),
+      memberId: Value(memberId),
+      title: Value(title),
+      location: location == null && nullToAbsent
+          ? const Value.absent()
+          : Value(location),
+      scheduledAt: Value(scheduledAt),
+      notes: notes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(notes),
+      createdAt: Value(createdAt),
+      remoteId: remoteId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteId),
+    );
+  }
+
+  factory AppointmentRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AppointmentRow(
+      id: serializer.fromJson<int>(json['id']),
+      memberId: serializer.fromJson<int>(json['memberId']),
+      title: serializer.fromJson<String>(json['title']),
+      location: serializer.fromJson<String?>(json['location']),
+      scheduledAt: serializer.fromJson<DateTime>(json['scheduledAt']),
+      notes: serializer.fromJson<String?>(json['notes']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      remoteId: serializer.fromJson<String?>(json['remoteId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'memberId': serializer.toJson<int>(memberId),
+      'title': serializer.toJson<String>(title),
+      'location': serializer.toJson<String?>(location),
+      'scheduledAt': serializer.toJson<DateTime>(scheduledAt),
+      'notes': serializer.toJson<String?>(notes),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'remoteId': serializer.toJson<String?>(remoteId),
+    };
+  }
+
+  AppointmentRow copyWith({
+    int? id,
+    int? memberId,
+    String? title,
+    Value<String?> location = const Value.absent(),
+    DateTime? scheduledAt,
+    Value<String?> notes = const Value.absent(),
+    DateTime? createdAt,
+    Value<String?> remoteId = const Value.absent(),
+  }) => AppointmentRow(
+    id: id ?? this.id,
+    memberId: memberId ?? this.memberId,
+    title: title ?? this.title,
+    location: location.present ? location.value : this.location,
+    scheduledAt: scheduledAt ?? this.scheduledAt,
+    notes: notes.present ? notes.value : this.notes,
+    createdAt: createdAt ?? this.createdAt,
+    remoteId: remoteId.present ? remoteId.value : this.remoteId,
+  );
+  AppointmentRow copyWithCompanion(AppointmentsCompanion data) {
+    return AppointmentRow(
+      id: data.id.present ? data.id.value : this.id,
+      memberId: data.memberId.present ? data.memberId.value : this.memberId,
+      title: data.title.present ? data.title.value : this.title,
+      location: data.location.present ? data.location.value : this.location,
+      scheduledAt: data.scheduledAt.present
+          ? data.scheduledAt.value
+          : this.scheduledAt,
+      notes: data.notes.present ? data.notes.value : this.notes,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AppointmentRow(')
+          ..write('id: $id, ')
+          ..write('memberId: $memberId, ')
+          ..write('title: $title, ')
+          ..write('location: $location, ')
+          ..write('scheduledAt: $scheduledAt, ')
+          ..write('notes: $notes, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('remoteId: $remoteId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    memberId,
+    title,
+    location,
+    scheduledAt,
+    notes,
+    createdAt,
+    remoteId,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AppointmentRow &&
+          other.id == this.id &&
+          other.memberId == this.memberId &&
+          other.title == this.title &&
+          other.location == this.location &&
+          other.scheduledAt == this.scheduledAt &&
+          other.notes == this.notes &&
+          other.createdAt == this.createdAt &&
+          other.remoteId == this.remoteId);
+}
+
+class AppointmentsCompanion extends UpdateCompanion<AppointmentRow> {
+  final Value<int> id;
+  final Value<int> memberId;
+  final Value<String> title;
+  final Value<String?> location;
+  final Value<DateTime> scheduledAt;
+  final Value<String?> notes;
+  final Value<DateTime> createdAt;
+  final Value<String?> remoteId;
+  const AppointmentsCompanion({
+    this.id = const Value.absent(),
+    this.memberId = const Value.absent(),
+    this.title = const Value.absent(),
+    this.location = const Value.absent(),
+    this.scheduledAt = const Value.absent(),
+    this.notes = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.remoteId = const Value.absent(),
+  });
+  AppointmentsCompanion.insert({
+    this.id = const Value.absent(),
+    required int memberId,
+    required String title,
+    this.location = const Value.absent(),
+    required DateTime scheduledAt,
+    this.notes = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.remoteId = const Value.absent(),
+  }) : memberId = Value(memberId),
+       title = Value(title),
+       scheduledAt = Value(scheduledAt);
+  static Insertable<AppointmentRow> custom({
+    Expression<int>? id,
+    Expression<int>? memberId,
+    Expression<String>? title,
+    Expression<String>? location,
+    Expression<DateTime>? scheduledAt,
+    Expression<String>? notes,
+    Expression<DateTime>? createdAt,
+    Expression<String>? remoteId,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (memberId != null) 'member_id': memberId,
+      if (title != null) 'title': title,
+      if (location != null) 'location': location,
+      if (scheduledAt != null) 'scheduled_at': scheduledAt,
+      if (notes != null) 'notes': notes,
+      if (createdAt != null) 'created_at': createdAt,
+      if (remoteId != null) 'remote_id': remoteId,
+    });
+  }
+
+  AppointmentsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? memberId,
+    Value<String>? title,
+    Value<String?>? location,
+    Value<DateTime>? scheduledAt,
+    Value<String?>? notes,
+    Value<DateTime>? createdAt,
+    Value<String?>? remoteId,
+  }) {
+    return AppointmentsCompanion(
+      id: id ?? this.id,
+      memberId: memberId ?? this.memberId,
+      title: title ?? this.title,
+      location: location ?? this.location,
+      scheduledAt: scheduledAt ?? this.scheduledAt,
+      notes: notes ?? this.notes,
+      createdAt: createdAt ?? this.createdAt,
+      remoteId: remoteId ?? this.remoteId,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (memberId.present) {
+      map['member_id'] = Variable<int>(memberId.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (location.present) {
+      map['location'] = Variable<String>(location.value);
+    }
+    if (scheduledAt.present) {
+      map['scheduled_at'] = Variable<DateTime>(scheduledAt.value);
+    }
+    if (notes.present) {
+      map['notes'] = Variable<String>(notes.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (remoteId.present) {
+      map['remote_id'] = Variable<String>(remoteId.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AppointmentsCompanion(')
+          ..write('id: $id, ')
+          ..write('memberId: $memberId, ')
+          ..write('title: $title, ')
+          ..write('location: $location, ')
+          ..write('scheduledAt: $scheduledAt, ')
+          ..write('notes: $notes, ')
+          ..write('createdAt: $createdAt, ')
           ..write('remoteId: $remoteId')
           ..write(')'))
         .toString();
@@ -3014,6 +3682,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $IntakeLogsTable intakeLogs = $IntakeLogsTable(this);
+  late final $AppointmentsTable appointments = $AppointmentsTable(this);
   late final $PharmaciesTable pharmacies = $PharmaciesTable(this);
   late final $AppSettingsTableTable appSettingsTable = $AppSettingsTableTable(
     this,
@@ -3028,6 +3697,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     medicines,
     intakeSchedules,
     intakeLogs,
+    appointments,
     pharmacies,
     appSettingsTable,
   ];
@@ -3068,6 +3738,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       ),
       result: [TableUpdate('intake_logs', kind: UpdateKind.delete)],
     ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'family_members',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('appointments', kind: UpdateKind.delete)],
+    ),
   ]);
 }
 
@@ -3078,6 +3755,7 @@ typedef $$FamilyMembersTableCreateCompanionBuilder =
       Value<int?> colorValue,
       Value<DateTime> createdAt,
       Value<String?> remoteId,
+      Value<String?> accountUid,
     });
 typedef $$FamilyMembersTableUpdateCompanionBuilder =
     FamilyMembersCompanion Function({
@@ -3086,6 +3764,7 @@ typedef $$FamilyMembersTableUpdateCompanionBuilder =
       Value<int?> colorValue,
       Value<DateTime> createdAt,
       Value<String?> remoteId,
+      Value<String?> accountUid,
     });
 
 final class $$FamilyMembersTableReferences
@@ -3112,6 +3791,24 @@ final class $$FamilyMembersTableReferences
     final cache = $_typedResult.readTableOrNull(
       _intakeSchedulesRefsTable($_db),
     );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$AppointmentsTable, List<AppointmentRow>>
+  _appointmentsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.appointments,
+    aliasName: 'family_members__id__appointments__member_id',
+  );
+
+  $$AppointmentsTableProcessedTableManager get appointmentsRefs {
+    final manager = $$AppointmentsTableTableManager(
+      $_db,
+      $_db.appointments,
+    ).filter((f) => f.memberId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_appointmentsRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -3152,6 +3849,11 @@ class $$FamilyMembersTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get accountUid => $composableBuilder(
+    column: $table.accountUid,
+    builder: (column) => ColumnFilters(column),
+  );
+
   Expression<bool> intakeSchedulesRefs(
     Expression<bool> Function($$IntakeSchedulesTableFilterComposer f) f,
   ) {
@@ -3168,6 +3870,31 @@ class $$FamilyMembersTableFilterComposer
           }) => $$IntakeSchedulesTableFilterComposer(
             $db: $db,
             $table: $db.intakeSchedules,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> appointmentsRefs(
+    Expression<bool> Function($$AppointmentsTableFilterComposer f) f,
+  ) {
+    final $$AppointmentsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.appointments,
+      getReferencedColumn: (t) => t.memberId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AppointmentsTableFilterComposer(
+            $db: $db,
+            $table: $db.appointments,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -3211,6 +3938,11 @@ class $$FamilyMembersTableOrderingComposer
     column: $table.remoteId,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get accountUid => $composableBuilder(
+    column: $table.accountUid,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$FamilyMembersTableAnnotationComposer
@@ -3239,6 +3971,11 @@ class $$FamilyMembersTableAnnotationComposer
   GeneratedColumn<String> get remoteId =>
       $composableBuilder(column: $table.remoteId, builder: (column) => column);
 
+  GeneratedColumn<String> get accountUid => $composableBuilder(
+    column: $table.accountUid,
+    builder: (column) => column,
+  );
+
   Expression<T> intakeSchedulesRefs<T extends Object>(
     Expression<T> Function($$IntakeSchedulesTableAnnotationComposer a) f,
   ) {
@@ -3263,6 +4000,31 @@ class $$FamilyMembersTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> appointmentsRefs<T extends Object>(
+    Expression<T> Function($$AppointmentsTableAnnotationComposer a) f,
+  ) {
+    final $$AppointmentsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.appointments,
+      getReferencedColumn: (t) => t.memberId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AppointmentsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.appointments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$FamilyMembersTableTableManager
@@ -3278,7 +4040,10 @@ class $$FamilyMembersTableTableManager
           $$FamilyMembersTableUpdateCompanionBuilder,
           (FamilyMemberRow, $$FamilyMembersTableReferences),
           FamilyMemberRow,
-          PrefetchHooks Function({bool intakeSchedulesRefs})
+          PrefetchHooks Function({
+            bool intakeSchedulesRefs,
+            bool appointmentsRefs,
+          })
         > {
   $$FamilyMembersTableTableManager(_$AppDatabase db, $FamilyMembersTable table)
     : super(
@@ -3298,12 +4063,14 @@ class $$FamilyMembersTableTableManager
                 Value<int?> colorValue = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<String?> remoteId = const Value.absent(),
+                Value<String?> accountUid = const Value.absent(),
               }) => FamilyMembersCompanion(
                 id: id,
                 name: name,
                 colorValue: colorValue,
                 createdAt: createdAt,
                 remoteId: remoteId,
+                accountUid: accountUid,
               ),
           createCompanionCallback:
               ({
@@ -3312,12 +4079,14 @@ class $$FamilyMembersTableTableManager
                 Value<int?> colorValue = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<String?> remoteId = const Value.absent(),
+                Value<String?> accountUid = const Value.absent(),
               }) => FamilyMembersCompanion.insert(
                 id: id,
                 name: name,
                 colorValue: colorValue,
                 createdAt: createdAt,
                 remoteId: remoteId,
+                accountUid: accountUid,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -3327,39 +4096,61 @@ class $$FamilyMembersTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({intakeSchedulesRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [
-                if (intakeSchedulesRefs) db.intakeSchedules,
-              ],
-              addJoins: null,
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (intakeSchedulesRefs)
-                    await $_getPrefetchedDataByColumns<
-                      FamilyMemberRow,
-                      $FamilyMembersTable,
-                      IntakeScheduleRow,
-                      $IntakeSchedulesTable
-                    >(
-                      currentTable: table,
-                      referencedTable: $$FamilyMembersTableReferences
-                          ._intakeSchedulesRefsTable(db),
-                      managerFromTypedResult: (p0) =>
-                          $$FamilyMembersTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).intakeSchedulesRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'member_id',
-                      typedResults: items,
-                    ),
-                ];
+          prefetchHooksCallback:
+              ({intakeSchedulesRefs = false, appointmentsRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (intakeSchedulesRefs) db.intakeSchedules,
+                    if (appointmentsRefs) db.appointments,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (intakeSchedulesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          FamilyMemberRow,
+                          $FamilyMembersTable,
+                          IntakeScheduleRow,
+                          $IntakeSchedulesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$FamilyMembersTableReferences
+                              ._intakeSchedulesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$FamilyMembersTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).intakeSchedulesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'member_id',
+                          typedResults: items,
+                        ),
+                      if (appointmentsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          FamilyMemberRow,
+                          $FamilyMembersTable,
+                          AppointmentRow,
+                          $AppointmentsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$FamilyMembersTableReferences
+                              ._appointmentsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$FamilyMembersTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).appointmentsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'member_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -3376,7 +4167,7 @@ typedef $$FamilyMembersTableProcessedTableManager =
       $$FamilyMembersTableUpdateCompanionBuilder,
       (FamilyMemberRow, $$FamilyMembersTableReferences),
       FamilyMemberRow,
-      PrefetchHooks Function({bool intakeSchedulesRefs})
+      PrefetchHooks Function({bool intakeSchedulesRefs, bool appointmentsRefs})
     >;
 typedef $$CategoriesTableCreateCompanionBuilder = CategoriesCompanion Function({
   Value<int> id,
@@ -3639,6 +4430,7 @@ typedef $$MedicinesTableCreateCompanionBuilder = MedicinesCompanion Function({
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<String?> remoteId,
+  Value<String?> photoPath,
 });
 typedef $$MedicinesTableUpdateCompanionBuilder = MedicinesCompanion Function({
   Value<int> id,
@@ -3650,6 +4442,7 @@ typedef $$MedicinesTableUpdateCompanionBuilder = MedicinesCompanion Function({
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<String?> remoteId,
+  Value<String?> photoPath,
 });
 
 final class $$MedicinesTableReferences
@@ -3758,6 +4551,11 @@ class $$MedicinesTableFilterComposer
 
   ColumnFilters<String> get remoteId => $composableBuilder(
     column: $table.remoteId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get photoPath => $composableBuilder(
+    column: $table.photoPath,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3884,6 +4682,11 @@ class $$MedicinesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get photoPath => $composableBuilder(
+    column: $table.photoPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$CategoriesTableOrderingComposer get categoryId {
     final $$CategoriesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -3944,6 +4747,9 @@ class $$MedicinesTableAnnotationComposer
 
   GeneratedColumn<String> get remoteId =>
       $composableBuilder(column: $table.remoteId, builder: (column) => column);
+
+  GeneratedColumn<String> get photoPath =>
+      $composableBuilder(column: $table.photoPath, builder: (column) => column);
 
   $$CategoriesTableAnnotationComposer get categoryId {
     final $$CategoriesTableAnnotationComposer composer = $composerBuilder(
@@ -4060,6 +4866,7 @@ class $$MedicinesTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<String?> remoteId = const Value.absent(),
+                Value<String?> photoPath = const Value.absent(),
               }) => MedicinesCompanion(
                 id: id,
                 name: name,
@@ -4070,6 +4877,7 @@ class $$MedicinesTableTableManager
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 remoteId: remoteId,
+                photoPath: photoPath,
               ),
           createCompanionCallback:
               ({
@@ -4082,6 +4890,7 @@ class $$MedicinesTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<String?> remoteId = const Value.absent(),
+                Value<String?> photoPath = const Value.absent(),
               }) => MedicinesCompanion.insert(
                 id: id,
                 name: name,
@@ -4092,6 +4901,7 @@ class $$MedicinesTableTableManager
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 remoteId: remoteId,
+                photoPath: photoPath,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -4223,6 +5033,7 @@ typedef $$IntakeSchedulesTableCreateCompanionBuilder =
       Value<bool> active,
       Value<DateTime> createdAt,
       Value<String?> remoteId,
+      Value<DateTime?> endDate,
     });
 typedef $$IntakeSchedulesTableUpdateCompanionBuilder =
     IntakeSchedulesCompanion Function({
@@ -4236,6 +5047,7 @@ typedef $$IntakeSchedulesTableUpdateCompanionBuilder =
       Value<bool> active,
       Value<DateTime> createdAt,
       Value<String?> remoteId,
+      Value<DateTime?> endDate,
     });
 
 final class $$IntakeSchedulesTableReferences
@@ -4351,6 +5163,11 @@ class $$IntakeSchedulesTableFilterComposer
 
   ColumnFilters<String> get remoteId => $composableBuilder(
     column: $table.remoteId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get endDate => $composableBuilder(
+    column: $table.endDate,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4475,6 +5292,11 @@ class $$IntakeSchedulesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get endDate => $composableBuilder(
+    column: $table.endDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$FamilyMembersTableOrderingComposer get memberId {
     final $$FamilyMembersTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -4558,6 +5380,9 @@ class $$IntakeSchedulesTableAnnotationComposer
 
   GeneratedColumn<String> get remoteId =>
       $composableBuilder(column: $table.remoteId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get endDate =>
+      $composableBuilder(column: $table.endDate, builder: (column) => column);
 
   $$FamilyMembersTableAnnotationComposer get memberId {
     final $$FamilyMembersTableAnnotationComposer composer = $composerBuilder(
@@ -4675,6 +5500,7 @@ class $$IntakeSchedulesTableTableManager
                 Value<bool> active = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<String?> remoteId = const Value.absent(),
+                Value<DateTime?> endDate = const Value.absent(),
               }) => IntakeSchedulesCompanion(
                 id: id,
                 memberId: memberId,
@@ -4686,6 +5512,7 @@ class $$IntakeSchedulesTableTableManager
                 active: active,
                 createdAt: createdAt,
                 remoteId: remoteId,
+                endDate: endDate,
               ),
           createCompanionCallback:
               ({
@@ -4699,6 +5526,7 @@ class $$IntakeSchedulesTableTableManager
                 Value<bool> active = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<String?> remoteId = const Value.absent(),
+                Value<DateTime?> endDate = const Value.absent(),
               }) => IntakeSchedulesCompanion.insert(
                 id: id,
                 memberId: memberId,
@@ -4710,6 +5538,7 @@ class $$IntakeSchedulesTableTableManager
                 active: active,
                 createdAt: createdAt,
                 remoteId: remoteId,
+                endDate: endDate,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -5245,6 +6074,375 @@ typedef $$IntakeLogsTableProcessedTableManager =
       IntakeLogRow,
       PrefetchHooks Function({bool scheduleId, bool medicineId})
     >;
+typedef $$AppointmentsTableCreateCompanionBuilder =
+    AppointmentsCompanion Function({
+      Value<int> id,
+      required int memberId,
+      required String title,
+      Value<String?> location,
+      required DateTime scheduledAt,
+      Value<String?> notes,
+      Value<DateTime> createdAt,
+      Value<String?> remoteId,
+    });
+typedef $$AppointmentsTableUpdateCompanionBuilder =
+    AppointmentsCompanion Function({
+      Value<int> id,
+      Value<int> memberId,
+      Value<String> title,
+      Value<String?> location,
+      Value<DateTime> scheduledAt,
+      Value<String?> notes,
+      Value<DateTime> createdAt,
+      Value<String?> remoteId,
+    });
+
+final class $$AppointmentsTableReferences
+    extends BaseReferences<_$AppDatabase, $AppointmentsTable, AppointmentRow> {
+  $$AppointmentsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $FamilyMembersTable _memberIdTable(_$AppDatabase db) => db
+      .familyMembers
+      .createAlias('appointments__member_id__family_members__id');
+
+  $$FamilyMembersTableProcessedTableManager get memberId {
+    final $_column = $_itemColumn<int>('member_id')!;
+
+    final manager = $$FamilyMembersTableTableManager(
+      $_db,
+      $_db.familyMembers,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_memberIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$AppointmentsTableFilterComposer
+    extends Composer<_$AppDatabase, $AppointmentsTable> {
+  $$AppointmentsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get location => $composableBuilder(
+    column: $table.location,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get scheduledAt => $composableBuilder(
+    column: $table.scheduledAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$FamilyMembersTableFilterComposer get memberId {
+    final $$FamilyMembersTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.memberId,
+      referencedTable: $db.familyMembers,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$FamilyMembersTableFilterComposer(
+            $db: $db,
+            $table: $db.familyMembers,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AppointmentsTableOrderingComposer
+    extends Composer<_$AppDatabase, $AppointmentsTable> {
+  $$AppointmentsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get location => $composableBuilder(
+    column: $table.location,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get scheduledAt => $composableBuilder(
+    column: $table.scheduledAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$FamilyMembersTableOrderingComposer get memberId {
+    final $$FamilyMembersTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.memberId,
+      referencedTable: $db.familyMembers,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$FamilyMembersTableOrderingComposer(
+            $db: $db,
+            $table: $db.familyMembers,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AppointmentsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AppointmentsTable> {
+  $$AppointmentsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get location =>
+      $composableBuilder(column: $table.location, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get scheduledAt => $composableBuilder(
+    column: $table.scheduledAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get notes =>
+      $composableBuilder(column: $table.notes, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get remoteId =>
+      $composableBuilder(column: $table.remoteId, builder: (column) => column);
+
+  $$FamilyMembersTableAnnotationComposer get memberId {
+    final $$FamilyMembersTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.memberId,
+      referencedTable: $db.familyMembers,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$FamilyMembersTableAnnotationComposer(
+            $db: $db,
+            $table: $db.familyMembers,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AppointmentsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AppointmentsTable,
+          AppointmentRow,
+          $$AppointmentsTableFilterComposer,
+          $$AppointmentsTableOrderingComposer,
+          $$AppointmentsTableAnnotationComposer,
+          $$AppointmentsTableCreateCompanionBuilder,
+          $$AppointmentsTableUpdateCompanionBuilder,
+          (AppointmentRow, $$AppointmentsTableReferences),
+          AppointmentRow,
+          PrefetchHooks Function({bool memberId})
+        > {
+  $$AppointmentsTableTableManager(_$AppDatabase db, $AppointmentsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AppointmentsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AppointmentsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AppointmentsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> memberId = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String?> location = const Value.absent(),
+                Value<DateTime> scheduledAt = const Value.absent(),
+                Value<String?> notes = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
+              }) => AppointmentsCompanion(
+                id: id,
+                memberId: memberId,
+                title: title,
+                location: location,
+                scheduledAt: scheduledAt,
+                notes: notes,
+                createdAt: createdAt,
+                remoteId: remoteId,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int memberId,
+                required String title,
+                Value<String?> location = const Value.absent(),
+                required DateTime scheduledAt,
+                Value<String?> notes = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
+              }) => AppointmentsCompanion.insert(
+                id: id,
+                memberId: memberId,
+                title: title,
+                location: location,
+                scheduledAt: scheduledAt,
+                notes: notes,
+                createdAt: createdAt,
+                remoteId: remoteId,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AppointmentsTable, AppointmentRow>(table),
+                  $$AppointmentsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({memberId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (memberId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.memberId,
+                        referencedTable: $$AppointmentsTableReferences
+                            ._memberIdTable(db),
+                        referencedColumn: $$AppointmentsTableReferences
+                            ._memberIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$AppointmentsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AppointmentsTable,
+      AppointmentRow,
+      $$AppointmentsTableFilterComposer,
+      $$AppointmentsTableOrderingComposer,
+      $$AppointmentsTableAnnotationComposer,
+      $$AppointmentsTableCreateCompanionBuilder,
+      $$AppointmentsTableUpdateCompanionBuilder,
+      (AppointmentRow, $$AppointmentsTableReferences),
+      AppointmentRow,
+      PrefetchHooks Function({bool memberId})
+    >;
 typedef $$PharmaciesTableCreateCompanionBuilder = PharmaciesCompanion Function({
   Value<int> id,
   required String name,
@@ -5670,6 +6868,8 @@ class $AppDatabaseManager {
       $$IntakeSchedulesTableTableManager(_db, _db.intakeSchedules);
   $$IntakeLogsTableTableManager get intakeLogs =>
       $$IntakeLogsTableTableManager(_db, _db.intakeLogs);
+  $$AppointmentsTableTableManager get appointments =>
+      $$AppointmentsTableTableManager(_db, _db.appointments);
   $$PharmaciesTableTableManager get pharmacies =>
       $$PharmaciesTableTableManager(_db, _db.pharmacies);
   $$AppSettingsTableTableTableManager get appSettingsTable =>

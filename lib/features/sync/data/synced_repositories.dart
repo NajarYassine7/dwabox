@@ -88,9 +88,17 @@ class SyncedPillboxRepository implements PillboxRepository {
       _local.watchRecentLogs(limit: limit);
 
   @override
-  Future<int> addMember(String name, {int? colorValue}) async {
+  Future<int> addMember(
+    String name, {
+    int? colorValue,
+    String? accountUid,
+  }) async {
     _cloud?.requireManage();
-    final id = await _local.addMember(name, colorValue: colorValue);
+    final id = await _local.addMember(
+      name,
+      colorValue: colorValue,
+      accountUid: accountUid,
+    );
     await _cloud?.pushMember(id);
     return id;
   }
@@ -124,6 +132,7 @@ class SyncedPillboxRepository implements PillboxRepository {
     required int timeMinutes,
     required int daysOfWeek,
     String? doseLabel,
+    DateTime? endDate,
   }) async {
     _cloud?.requireManage();
     final id = await _local.addSchedule(
@@ -133,6 +142,7 @@ class SyncedPillboxRepository implements PillboxRepository {
       timeMinutes: timeMinutes,
       daysOfWeek: daysOfWeek,
       doseLabel: doseLabel,
+      endDate: endDate,
     );
     await _cloud?.pushSchedule(id);
     return id;
@@ -195,6 +205,44 @@ class SyncedPillboxRepository implements PillboxRepository {
       if (medicineId != null) {
         await cloud.pushMedicineQuantity(medicineId);
       }
+    }
+  }
+
+  @override
+  Stream<List<Appointment>> watchAppointments() => _local.watchAppointments();
+
+  @override
+  Future<int> addAppointment({
+    required int memberId,
+    required String title,
+    required DateTime scheduledAt,
+    String? location,
+    String? notes,
+  }) async {
+    _cloud?.requireManage();
+    final id = await _local.addAppointment(
+      memberId: memberId,
+      title: title,
+      scheduledAt: scheduledAt,
+      location: location,
+      notes: notes,
+    );
+    try {
+      await _cloud?.pushAppointment(id);
+    } catch (error) {
+      // Saved locally; it will be pushed once the rules allow it.
+      if (!error.toString().contains('permission-denied')) rethrow;
+    }
+    return id;
+  }
+
+  @override
+  Future<void> deleteAppointment(int id) async {
+    _cloud?.requireManage();
+    final remoteId = await _cloud?.remoteIdForAppointment(id);
+    await _local.deleteAppointment(id);
+    if (remoteId != null) {
+      await _cloud?.deleteAppointment(remoteId);
     }
   }
 }
