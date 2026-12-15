@@ -181,4 +181,20 @@ void main() {
 
     await _unmount(tester);
   });
+
+  testWidgets('appointments tab and treatment dialog open', (tester) async {
+    await tester.pumpWidget(_app(onboarded: true));
+    await _settle(tester);
+
+    await tester.tap(find.text('RDV').last);
+    await _settle(tester);
+    expect(find.text('Aucun rendez-vous prévu'), findsOneWidget);
+    expect(find.text('Rendez-vous'), findsWidgets);
+
+    await tester.tap(find.text('Pilulier').last);
+    await _settle(tester);
+    expect(find.byTooltip('Prises oubliées'), findsOneWidget);
+
+    await _unmount(tester);
+  });
 }

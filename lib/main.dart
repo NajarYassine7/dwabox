@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/clock/clock.dart';
 import 'core/legal.dart';
 import 'core/providers.dart';
 import 'core/theme/app_theme.dart';
@@ -11,10 +12,17 @@ import 'features/auth/domain/auth_models.dart';
 import 'features/auth/presentation/auth_screen.dart';
 import 'features/inventory/domain/expiry.dart';
 import 'features/inventory/domain/inventory_models.dart';
+import 'features/inventory/domain/stock_alerts.dart';
 import 'features/pillbox/domain/pillbox_models.dart';
 import 'features/settings/domain/app_settings.dart';
 import 'features/sync/data/cloud_sync_service.dart';
 import 'firebase_options.dart';
+
+part 'ui/alerts_part.dart';
+part 'ui/appointments_part.dart';
+part 'ui/history_part.dart';
+part 'ui/schedule_part.dart';
+part 'ui/users_part.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -458,11 +466,21 @@ class _DwaBoxShellState extends ConsumerState<DwaBoxShell> {
   int _currentIndex = 0;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _showDailyAlertsIfNeeded(context, ref);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final profile = ref.watch(currentProfileProvider);
     final isAdmin = ref.watch(isAdminProvider);
     final sync = ref.watch(initialSyncProvider);
+    // Keep household accounts loaded so they can be picked in reminders.
+    ref.watch(householdMembersProvider);
 
     final tabs = <Widget>[
       _DashboardView(
@@ -473,6 +491,7 @@ class _DwaBoxShellState extends ConsumerState<DwaBoxShell> {
       const _InventoryView(),
       const _PillboxView(),
       const _PharmaciesView(),
+      const _AppointmentsView(),
     ];
 
     return Scaffold(
@@ -513,6 +532,14 @@ class _DwaBoxShellState extends ConsumerState<DwaBoxShell> {
               onPressed: _syncNow,
               icon: const Icon(Icons.cloud_off_outlined),
             ),
+          if (isAdmin && ref.watch(firebaseBootstrapProvider).available)
+            IconButton(
+              tooltip: 'Utilisateurs',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const _UsersPage()),
+              ),
+              icon: const Icon(Icons.group_outlined),
+            ),
           IconButton(
             tooltip: 'Paramètres',
             onPressed: () => Navigator.of(context).push(
@@ -534,6 +561,11 @@ class _DwaBoxShellState extends ConsumerState<DwaBoxShell> {
             onPressed: () => _openAddSchedule(context),
             icon: const Icon(Icons.alarm_add),
             label: const Text('Rappel'),
+          ),
+        4 when isAdmin => FloatingActionButton.extended(
+            onPressed: () => _openAddAppointment(context),
+            icon: const Icon(Icons.event_outlined),
+            label: const Text('Rendez-vous'),
           ),
         _ => null,
       },
@@ -560,6 +592,11 @@ class _DwaBoxShellState extends ConsumerState<DwaBoxShell> {
             icon: Icon(Icons.local_pharmacy_outlined),
             selectedIcon: Icon(Icons.local_pharmacy),
             label: 'Garde',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.event_note_outlined),
+            selectedIcon: Icon(Icons.event_note),
+            label: 'RDV',
           ),
         ],
       ),
@@ -604,7 +641,9 @@ class _DwaBoxShellState extends ConsumerState<DwaBoxShell> {
         (medicine == null ? DateTime.now().add(const Duration(days: 60)) : null);
     var categoryId = medicine?.categoryId;
 
-    final categories = ref.read(categoriesProvider).asData?.value ?? const [];
+    final categories = [
+      ...ref.read(categoriesProvider).asData?.value ?? const <Category>[],
+    ];
     if (categoryId == null && categories.isNotEmpty) {
       categoryId = categories.first.id;
     }
@@ -632,6 +671,7 @@ class _DwaBoxShellState extends ConsumerState<DwaBoxShell> {
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<int?>(
+                    key: ValueKey('category-$categoryId-${categories.length}'),
                     initialValue: categoryId,
                     decoration: const InputDecoration(
                       labelText: 'Catégorie',
@@ -647,9 +687,25 @@ class _DwaBoxShellState extends ConsumerState<DwaBoxShell> {
                           value: category.id,
                           child: Text(category.name),
                         ),
+                      const DropdownMenuItem<int?>(
+                        value: _newCategoryValue,
+                        child: Text('Autre (nouvelle catégorie)...'),
+                      ),
                     ],
-                    onChanged: (value) =>
-                        setDialogState(() => categoryId = value),
+                    onChanged: (value) async {
+                      if (value != _newCategoryValue) {
+                        setDialogState(() => categoryId = value);
+                        return;
+                      }
+                      final created = await _askNewCategory(context);
+                      setDialogState(() {
+                        if (created != null) {
+                          categories.removeWhere((c) => c.id == created.id);
+                          categories.add(created);
+                          categoryId = created.id;
+                        }
+                      });
+                    },
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -780,16 +836,58 @@ class _DwaBoxShellState extends ConsumerState<DwaBoxShell> {
     thresholdController.dispose();
   }
 
-  Future<void> _openAddSchedule(BuildContext context) async {
-    var members = ref.read(membersProvider).asData?.value ?? const [];
-    if (members.isEmpty) {
+  Future<List<_PersonChoice>> _peopleOrAsk(BuildContext context) async {
+    var people = _personChoices(ref);
+    if (people.isEmpty) {
       await _openAddMember(context);
-      members = ref.read(membersProvider).asData?.value ?? const [];
+      people = _personChoices(ref);
     }
+    return people;
+  }
 
+  /// Asks for a category name, stores it and returns it, so it becomes one
+  /// of the options for every next medicine.
+  Future<Category?> _askNewCategory(BuildContext context) async {
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Nouvelle catégorie'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(labelText: 'Nom de la catégorie'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('Ajouter'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null || name.isEmpty) return null;
+    try {
+      final id = await ref.read(inventoryRepositoryProvider).addCategory(name);
+      return Category(id: id, name: name);
+    } catch (error) {
+      _snack(_messageFor(error));
+      return null;
+    }
+  }
+
+  Future<void> _openAddSchedule(BuildContext context) async {
+    final people = await _peopleOrAsk(context);
     if (!context.mounted) return;
     final medicines = ref.read(medicinesProvider).asData?.value ?? const [];
-    if (medicines.isEmpty || members.isEmpty) {
+    if (medicines.isEmpty || people.isEmpty) {
       _snack('Ajoutez un membre et un médicament avant un rappel.');
       return;
     }
@@ -797,9 +895,22 @@ class _DwaBoxShellState extends ConsumerState<DwaBoxShell> {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => _AddScheduleDialog(
-        members: members,
+        people: people,
         medicines: medicines,
       ),
+    );
+  }
+
+  Future<void> _openAddAppointment(BuildContext context) async {
+    final people = await _peopleOrAsk(context);
+    if (!context.mounted) return;
+    if (people.isEmpty) {
+      _snack('Ajoutez un membre avant un rendez-vous.');
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => _AddAppointmentDialog(people: people),
     );
   }
 
@@ -873,16 +984,8 @@ class _DashboardView extends ConsumerWidget {
 
     final taken = occurrences.where((item) => item.isTaken).length;
     final progress = occurrences.isEmpty ? 0.0 : taken / occurrences.length;
-    final watchlist = medicines
-        .where((medicine) {
-          final status = medicine.expiryStatus(calculator, today);
-          return status == ExpiryStatus.expired ||
-              status == ExpiryStatus.expiringSoon ||
-              medicine.isLowStock ||
-              medicine.isOutOfStock;
-        })
-        .take(4)
-        .toList();
+    final alerts = buildStockAlerts(medicines, calculator, today);
+    final watchlist = alerts.take(6).toList();
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
@@ -1003,7 +1106,7 @@ class _DashboardView extends ConsumerWidget {
                   occurrences.isEmpty
                       ? 'Aucune prise programmée pour aujourd’hui.'
                       : progress >= 1
-                          ? 'Toutes les prises du jour sont enregistrées. Bravo !'
+                          ? 'Toutes les prises du jour sont enregistrées.'
                           : 'Il reste ${occurrences.length - taken} prise(s) à '
                               'enregistrer aujourd’hui.',
                   style: theme.textTheme.bodySmall?.copyWith(
@@ -1023,11 +1126,15 @@ class _DashboardView extends ConsumerWidget {
             ),
           ),
         ),
+        _NextAppointmentCard(onOpen: () => onNavigate(4)),
         const SizedBox(height: 20),
         Row(
           children: [
             Expanded(
-              child: Text('À surveiller', style: theme.textTheme.titleMedium),
+              child: Text(
+                alerts.isEmpty ? 'Alertes' : 'Alertes (${alerts.length})',
+                style: theme.textTheme.titleMedium,
+              ),
             ),
             if (watchlist.isNotEmpty)
               TextButton(
@@ -1047,7 +1154,7 @@ class _DashboardView extends ConsumerWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'Aucune alerte : stock et péremptions sont sous contrôle.',
+                      'Aucune alerte de péremption ou de stock.',
                       style: theme.textTheme.bodyMedium,
                     ),
                   ),
@@ -1061,7 +1168,7 @@ class _DashboardView extends ConsumerWidget {
               children: [
                 for (var i = 0; i < watchlist.length; i++) ...[
                   if (i > 0) const Divider(height: 1),
-                  _WatchlistTile(medicine: watchlist[i]),
+                  _AlertTile(alert: watchlist[i]),
                 ],
               ],
             ),
@@ -1159,39 +1266,6 @@ class _StatCard extends StatelessWidget {
     );
   }
 }
-
-class _WatchlistTile extends ConsumerWidget {
-  const _WatchlistTile({required this.medicine});
-
-  final Medicine medicine;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final calculator = ref.watch(expiryCalculatorProvider);
-    final today = ref.watch(todayProvider);
-    final visual = _visualFor(medicine.expiryStatus(calculator, today));
-    return ListTile(
-      leading: Icon(visual.icon, color: visual.color),
-      title: Text(medicine.name),
-      subtitle: Text(
-        medicine.isOutOfStock
-            ? 'Rupture de stock'
-            : medicine.isLowStock
-                ? 'Stock faible : ${medicine.quantity}'
-                : 'Expiration : ${_fmtDate(medicine.expiryDate)}',
-      ),
-      trailing: StatusPill(
-        label: visual.label,
-        foreground: visual.color,
-        background: visual.surface,
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Inventory
-// ---------------------------------------------------------------------------
 
 class _InventoryView extends ConsumerStatefulWidget {
   const _InventoryView();
@@ -1644,6 +1718,29 @@ class _PillboxViewState extends ConsumerState<_PillboxView> {
             : all.where((item) => item.member.id == _memberId).toList();
         final taken = all.where((item) => item.isTaken).length;
         final memberList = members.asData?.value ?? const <FamilyMember>[];
+        final perMedicine = <(int, int), List<DoseOccurrence>>{};
+        for (final occurrence in all) {
+          perMedicine
+              .putIfAbsent(
+                (occurrence.member.id, occurrence.medicine.id),
+                () => [],
+              )
+              .add(occurrence);
+        }
+        String detailFor(DoseOccurrence occurrence) {
+          final same = perMedicine[
+              (occurrence.member.id, occurrence.medicine.id)]!;
+          final parts = <String>[];
+          if (same.length > 1) {
+            parts.add('prise ${same.indexOf(occurrence) + 1}/${same.length}');
+          }
+          final progress = occurrence.schedule
+              .treatmentProgress(ref.read(todayProvider));
+          if (progress != null) {
+            parts.add('jour ${progress.day}/${progress.total}');
+          }
+          return parts.join(' • ');
+        }
         final groups = <IntakeSlot, List<DoseOccurrence>>{};
         for (final occurrence in filtered) {
           groups.putIfAbsent(occurrence.schedule.slot, () => []).add(occurrence);
@@ -1662,6 +1759,15 @@ class _PillboxViewState extends ConsumerState<_PillboxView> {
               children: [
                 Expanded(
                   child: Text('Pilulier', style: theme.textTheme.headlineSmall),
+                ),
+                IconButton(
+                  tooltip: 'Prises oubliées',
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const _MissedDosesPage(),
+                    ),
+                  ),
+                  icon: const Icon(Icons.history),
                 ),
                 StatusPill(
                   label: all.isEmpty ? 'Aucune prise' : '$taken/${all.length}',
@@ -1795,18 +1901,30 @@ class _PillboxViewState extends ConsumerState<_PillboxView> {
                   for (final occurrence in groups[slot]!)
                     _DoseCard(
                       occurrence: occurrence,
+                      detail: detailFor(occurrence),
                       enabled: canLog && _busyOccurrence == null,
                       busy: _busyOccurrence == occurrence.schedule.id,
-                      onToggle: () => _toggleDose(occurrence),
+                      onToggle: () => _toggleDose(
+                        occurrence,
+                        perMedicine[(
+                          occurrence.member.id,
+                          occurrence.medicine.id,
+                        )]!,
+                      ),
                     ),
                 ],
+            if (profile?.canManageHousehold ?? false)
+              const _FinishedTreatmentsCard(),
           ],
         );
       },
     );
   }
 
-  Future<void> _toggleDose(DoseOccurrence occurrence) async {
+  Future<void> _toggleDose(
+    DoseOccurrence occurrence,
+    List<DoseOccurrence> sameMedicine,
+  ) async {
     setState(() => _busyOccurrence = occurrence.schedule.id);
     final repository = ref.read(pillboxRepositoryProvider);
     try {
@@ -1820,6 +1938,24 @@ class _PillboxViewState extends ConsumerState<_PillboxView> {
           date: ref.read(todayProvider),
           takenAt: ref.read(clockProvider).now(),
         );
+        final remaining = sameMedicine
+            .where((item) => !item.isTaken && item != occurrence)
+            .toList();
+        final name =
+            '${occurrence.medicine.name} (${occurrence.member.name})';
+        final message = StringBuffer(
+          remaining.isEmpty
+              ? '$name : toutes les prises du jour sont faites.'
+              : '$name : encore ${remaining.length} prise(s) aujourd’hui, '
+                  'prochaine à ${remaining.first.timeLabel}.',
+        );
+        final stock = _lowStockNotice(occurrence.medicine);
+        if (stock != null) message.write('\n$stock');
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(message.toString())));
+        }
       }
     } catch (error) {
       if (mounted) {
@@ -1836,12 +1972,14 @@ class _PillboxViewState extends ConsumerState<_PillboxView> {
 class _DoseCard extends StatelessWidget {
   const _DoseCard({
     required this.occurrence,
+    required this.detail,
     required this.enabled,
     required this.busy,
     required this.onToggle,
   });
 
   final DoseOccurrence occurrence;
+  final String detail;
   final bool enabled;
   final bool busy;
   final VoidCallback onToggle;
@@ -1882,7 +2020,11 @@ class _DoseCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${occurrence.member.name} • ${occurrence.timeLabel}',
+                    [
+                      occurrence.member.name,
+                      occurrence.timeLabel,
+                      if (detail.isNotEmpty) detail,
+                    ].join(' • '),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -2263,68 +2405,20 @@ class _SettingsPageState extends ConsumerState<_SettingsPage> {
                 ),
               if (profile != null && isAdmin && firebaseAvailable) ...[
                 const SizedBox(height: 16),
-                _SectionTitle('Foyer'),
-                const SizedBox(height: 8),
                 Card(
-                  child: Column(
-                    children: [
-                      ListTile(
-                        leading: const Icon(Icons.home_outlined),
-                        title: Text(profile.householdName),
-                        subtitle: const Text('Nom du foyer partagé'),
+                  child: ListTile(
+                    leading: const Icon(Icons.group_outlined),
+                    title: const Text('Gestion des utilisateurs'),
+                    subtitle: Text(
+                      '${members.length} compte(s) • code ${profile.joinCode}',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const _UsersPage(),
                       ),
-                      const Divider(height: 1),
-                      ListTile(
-                        leading: const Icon(Icons.vpn_key_outlined),
-                        title: Text(
-                          profile.joinCode.isEmpty
-                              ? '—'
-                              : profile.joinCode,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            letterSpacing: 3,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        subtitle: const Text(
-                          'Code à partager pour rejoindre le foyer (rôle '
-                          'Lecteur par défaut).',
-                        ),
-                        trailing: IconButton(
-                          tooltip: 'Copier le code',
-                          onPressed: () => _copyJoinCode(profile.joinCode),
-                          icon: const Icon(Icons.copy_all_outlined),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 20),
-                _SectionTitle('Membres et droits'),
-                const SizedBox(height: 8),
-                Card(
-                  child: members.isEmpty
-                      ? const ListTile(
-                          leading: Icon(Icons.group_outlined),
-                          title: Text('Aucun membre synchronisé'),
-                          subtitle: Text(
-                            'Les membres apparaissent après leur connexion au '
-                            'foyer.',
-                          ),
-                        )
-                      : Column(
-                          children: [
-                            for (var i = 0; i < members.length; i++) ...[
-                              if (i > 0) const Divider(height: 1),
-                              _MemberTile(
-                                member: members[i],
-                                isSelf: members[i].uid == profile.uid,
-                                enabled: !_busy,
-                                onRoleChanged: (role) =>
-                                    _changeRole(members[i], role),
-                              ),
-                            ],
-                          ],
-                        ),
                 ),
               ],
               const SizedBox(height: 20),
@@ -2494,35 +2588,6 @@ class _SettingsPageState extends ConsumerState<_SettingsPage> {
     }
   }
 
-  Future<void> _changeRole(HouseholdMember member, UserRole role) async {
-    final profile = ref.read(currentProfileProvider);
-    if (profile == null) return;
-    setState(() => _busy = true);
-    try {
-      await ref.read(authRepositoryProvider)?.updateMemberRole(
-            householdId: profile.householdId,
-            memberUid: member.uid,
-            role: role,
-          );
-      ref.invalidate(authStateProvider);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '${member.displayName} est maintenant ${role.labelFr}.',
-          ),
-        ),
-      );
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_messageFor(error))),
-      );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   Future<void> _syncNow() async {
     setState(() => _busy = true);
     try {
@@ -2544,14 +2609,6 @@ class _SettingsPageState extends ConsumerState<_SettingsPage> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-  }
-
-  void _copyJoinCode(String code) {
-    if (code.isEmpty) return;
-    Clipboard.setData(ClipboardData(text: code));
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Code du foyer copié.')),
-    );
   }
 
   Future<void> _signOut() async {
@@ -2810,150 +2867,7 @@ class _ErrorState extends StatelessWidget {
 // Add schedule dialog
 // ---------------------------------------------------------------------------
 
-class _AddScheduleDialog extends ConsumerStatefulWidget {
-  const _AddScheduleDialog({required this.members, required this.medicines});
-
-  final List<FamilyMember> members;
-  final List<Medicine> medicines;
-
-  @override
-  ConsumerState<_AddScheduleDialog> createState() =>
-      _AddScheduleDialogState();
-}
-
-class _AddScheduleDialogState extends ConsumerState<_AddScheduleDialog> {
-  late int memberId;
-  late int medicineId;
-  var slot = IntakeSlot.matin;
-  var time = const TimeOfDay(hour: 8, minute: 0);
-
-  @override
-  void initState() {
-    super.initState();
-    memberId = widget.members.first.id;
-    medicineId = widget.medicines.first.id;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Programmer une prise'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            DropdownButtonFormField<int>(
-              initialValue: memberId,
-              decoration: const InputDecoration(
-                labelText: 'Membre',
-                prefixIcon: Icon(Icons.person_outline),
-              ),
-              items: widget.members
-                  .map(
-                    (member) => DropdownMenuItem<int>(
-                      value: member.id,
-                      child: Text(member.name),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (value) {
-                if (value != null) setState(() => memberId = value);
-              },
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<int>(
-              initialValue: medicineId,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Médicament',
-                prefixIcon: Icon(Icons.medication_outlined),
-              ),
-              items: widget.medicines
-                  .map(
-                    (medicine) => DropdownMenuItem<int>(
-                      value: medicine.id,
-                      child: Text(
-                        medicine.name,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (value) {
-                if (value != null) setState(() => medicineId = value);
-              },
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<IntakeSlot>(
-              initialValue: slot,
-              decoration: const InputDecoration(
-                labelText: 'Moment de la journée',
-                prefixIcon: Icon(Icons.wb_sunny_outlined),
-              ),
-              items: const [
-                DropdownMenuItem(
-                  value: IntakeSlot.matin,
-                  child: Text('Matin'),
-                ),
-                DropdownMenuItem(value: IntakeSlot.midi, child: Text('Midi')),
-                DropdownMenuItem(value: IntakeSlot.soir, child: Text('Soir')),
-                DropdownMenuItem(
-                  value: IntakeSlot.autre,
-                  child: Text('Personnalisé'),
-                ),
-              ],
-              onChanged: (value) {
-                if (value != null) setState(() => slot = value);
-              },
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: () async {
-                final picked = await showTimePicker(
-                  context: context,
-                  initialTime: time,
-                );
-                if (picked != null) setState(() => time = picked);
-              },
-              icon: const Icon(Icons.schedule_outlined),
-              label: Text(
-                'Heure : ${time.hour.toString().padLeft(2, '0')}:'
-                '${time.minute.toString().padLeft(2, '0')}',
-              ),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Annuler'),
-        ),
-        FilledButton(
-          onPressed: () async {
-            try {
-              await ref.read(pillboxRepositoryProvider).addSchedule(
-                    memberId: memberId,
-                    medicineId: medicineId,
-                    slot: slot,
-                    timeMinutes: time.hour * 60 + time.minute,
-                    daysOfWeek: Weekdays.everyDay,
-                  );
-              if (context.mounted) Navigator.pop(context);
-            } catch (error) {
-              if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(_messageFor(error))),
-              );
-            }
-          },
-          child: const Text('Ajouter'),
-        ),
-      ],
-    );
-  }
-}
+const _newCategoryValue = -1;
 
 // ---------------------------------------------------------------------------
 // Shared helpers
