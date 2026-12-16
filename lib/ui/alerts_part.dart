@@ -78,10 +78,11 @@ Future<void> _showDailyAlertsIfNeeded(
 }
 
 class _AlertTile extends StatelessWidget {
-  const _AlertTile({required this.alert, this.dense = false});
+  const _AlertTile({required this.alert, this.dense = false, this.onTap});
 
   final StockAlert alert;
   final bool dense;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -95,6 +96,10 @@ class _AlertTile extends StatelessWidget {
         child: Icon(visual.icon, color: visual.color, size: 18),
       ),
       title: Text(alert.message),
+      trailing: onTap == null
+          ? null
+          : const Icon(Icons.chevron_right, size: 20),
+      onTap: onTap,
     );
   }
 }

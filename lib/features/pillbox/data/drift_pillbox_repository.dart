@@ -321,6 +321,28 @@ class DriftPillboxRepository implements PillboxRepository {
   }
 
   @override
+  Future<void> updateAppointment({
+    required int id,
+    required int memberId,
+    required String title,
+    required DateTime scheduledAt,
+    String? location,
+    String? notes,
+  }) async {
+    String? clean(String? value) =>
+        value == null || value.trim().isEmpty ? null : value.trim();
+    await (_db.update(_db.appointments)..where((t) => t.id.equals(id))).write(
+      AppointmentsCompanion(
+        memberId: Value(memberId),
+        title: Value(title.trim()),
+        scheduledAt: Value(scheduledAt),
+        location: Value(clean(location)),
+        notes: Value(clean(notes)),
+      ),
+    );
+  }
+
+  @override
   Future<void> deleteAppointment(int id) async {
     await (_db.delete(_db.appointments)..where((t) => t.id.equals(id))).go();
   }

@@ -242,6 +242,32 @@ class SyncedPillboxRepository implements PillboxRepository {
   }
 
   @override
+  Future<void> updateAppointment({
+    required int id,
+    required int memberId,
+    required String title,
+    required DateTime scheduledAt,
+    String? location,
+    String? notes,
+  }) async {
+    _cloud?.requireManage();
+    await _local.updateAppointment(
+      id: id,
+      memberId: memberId,
+      title: title,
+      scheduledAt: scheduledAt,
+      location: location,
+      notes: notes,
+    );
+    try {
+      await _cloud?.pushAppointment(id);
+    } catch (error) {
+      // Saved locally; it will be pushed once the rules allow it.
+      if (!error.toString().contains('permission-denied')) rethrow;
+    }
+  }
+
+  @override
   Future<void> deleteAppointment(int id) async {
     _cloud?.requireManage();
     final remoteId = await _cloud?.remoteIdForAppointment(id);

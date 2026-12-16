@@ -40,24 +40,35 @@ class _MedicineThumbnail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => showDialog<void>(
-        context: context,
-        builder: (dialogContext) => Dialog(
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => Navigator.pop(dialogContext),
-            child: Image.file(File(path), fit: BoxFit.contain),
+    return Semantics(
+      button: true,
+      label: 'Agrandir la photo du médicament',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => showDialog<void>(
+          context: context,
+          builder: (dialogContext) => Dialog(
+            clipBehavior: Clip.antiAlias,
+            child: Semantics(
+              button: true,
+              label: 'Fermer la photo',
+              excludeSemantics: true,
+              child: InkWell(
+                onTap: () => Navigator.pop(dialogContext),
+                child: Image.file(File(path), fit: BoxFit.contain),
+              ),
+            ),
           ),
         ),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: Image.file(
-          File(path),
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Image.file(
+            File(path),
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+          ),
         ),
       ),
     );
@@ -156,97 +167,4 @@ Uri _osmSearchUri(Pharmacy pharmacy) {
       ? 'pharmacie ${pharmacy.neighborhood}, Maroc'
       : '${pharmacy.name}, ${pharmacy.address}, ${pharmacy.neighborhood}, Maroc';
   return Uri.https('www.openstreetmap.org', '/search', {'query': query});
-}
-
-/// External, non-official lists of today's on-call pharmacies in Morocco.
-class _OnCallSourcesCard extends StatelessWidget {
-  const _OnCallSourcesCard();
-
-  static final _sources = <(String, Uri)>[
-    ('med.ma — gardes 24h/24 par ville',
-        Uri.parse('https://www.med.ma/pharmacie/garde-24-24')),
-    ('Telecontact — pharmacies de garde',
-        Uri.parse('https://www.telecontact.ma/services/pharmacies-de-garde.html')),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Gardes du jour', style: theme.textTheme.titleSmall),
-            const SizedBox(height: 4),
-            Text(
-              'Listes publiées par des annuaires privés (pas de source '
-              'officielle ouverte). Confirmez toujours par téléphone.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            for (final (label, uri) in _sources)
-              ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.open_in_new, size: 20),
-                title: Text(label),
-                onTap: () => _openExternal(context, uri),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Pharmacies the household administrator marked as on call today.
-class _GuardSummaryCard extends StatelessWidget {
-  const _GuardSummaryCard({required this.marks, required this.isAdmin});
-
-  final List<GuardMark> marks;
-  final bool isAdmin;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              marks.isEmpty
-                  ? 'De garde aujourd’hui'
-                  : 'De garde aujourd’hui (${marks.length})',
-              style: theme.textTheme.titleSmall,
-            ),
-            const SizedBox(height: 4),
-            if (marks.isEmpty)
-              Text(
-                isAdmin
-                    ? 'Aucune pharmacie marquée. Vérifiez la garde (liens '
-                        'ci-dessous ou téléphone), puis touchez « De garde » '
-                        'sur la pharmacie : tout le foyer la verra.'
-                    : 'Aucune pharmacie marquée par l’administrateur du foyer.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              )
-            else
-              for (final mark in marks)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    '${mark.name} — ${mark.city}, jusqu’au ${_fmtDate(mark.to)}',
-                  ),
-                ),
-          ],
-        ),
-      ),
-    );
-  }
 }

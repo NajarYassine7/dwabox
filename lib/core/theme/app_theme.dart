@@ -1,135 +1,140 @@
 import 'package:flutter/material.dart';
 
+import 'dwa_tokens.dart';
+
 /// Centralised Material 3 theme for DwaBox.
 ///
-/// The palette keeps a calm medical/pharmacy identity: deep teal as the
-/// primary action colour, soft mint surfaces and warm semantic accents for
-/// stock and expiry states.
+/// The palette keeps a calm medical/pharmacy identity: deep pine green as the
+/// primary action colour, warm paper surfaces and restrained semantic accents
+/// for stock, expiry and on-call states.
 class AppTheme {
   const AppTheme._();
 
-  static const Color seed = Color(0xFF0F766E);
+  static const Color seed = DwaColors.primary;
 
   static ThemeData light() {
     final scheme = ColorScheme.fromSeed(
       seedColor: seed,
       brightness: Brightness.light,
     ).copyWith(
-      primary: const Color(0xFF0F766E),
-      onPrimary: Colors.white,
-      primaryContainer: const Color(0xFFE2ECEA),
-      onPrimaryContainer: const Color(0xFF064E43),
-      secondary: const Color(0xFF0E7490),
+      primary: DwaColors.primary,
+      onPrimary: DwaColors.onPrimary,
+      primaryContainer: DwaColors.primarySoft,
+      onPrimaryContainer: DwaColors.onPrimarySoft,
+      secondary: DwaColors.info,
       onSecondary: Colors.white,
-      secondaryContainer: const Color(0xFFE3EBEE),
-      onSecondaryContainer: const Color(0xFF164E63),
-      surface: const Color(0xFFF7F7F5),
-      onSurface: const Color(0xFF15201D),
-      surfaceContainerHighest: const Color(0xFFEDEDEA),
-      outline: const Color(0xFF7C8B86),
-      outlineVariant: const Color(0xFFE1E1DC),
-      error: const Color(0xFFB3261E),
+      secondaryContainer: DwaColors.infoSoft,
+      onSecondaryContainer: const Color(0xFF0E3A52),
+      tertiary: DwaColors.guard,
+      onTertiary: Colors.white,
+      tertiaryContainer: DwaColors.guardSoft,
+      onTertiaryContainer: const Color(0xFF522E00),
+      surface: DwaColors.canvas,
+      onSurface: DwaColors.ink,
+      surfaceContainerLowest: DwaColors.surface,
+      surfaceContainerLow: DwaColors.canvas,
+      surfaceContainer: DwaColors.surfaceMuted,
+      surfaceContainerHigh: DwaColors.surfaceMuted,
+      surfaceContainerHighest: DwaColors.surfaceStrong,
+      onSurfaceVariant: DwaColors.inkMuted,
+      outline: DwaColors.inkFaint,
+      outlineVariant: DwaColors.border,
+      error: DwaColors.danger,
+      onError: Colors.white,
+      errorContainer: DwaColors.dangerSoft,
+      onErrorContainer: const Color(0xFF7A1B12),
+      shadow: DwaColors.ink,
     );
 
     final base = ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      scaffoldBackgroundColor: scheme.surface,
+      scaffoldBackgroundColor: DwaColors.canvas,
       visualDensity: VisualDensity.standard,
     );
 
-    final textTheme = base.textTheme
-        .apply(
-          bodyColor: scheme.onSurface,
-          displayColor: scheme.onSurface,
-        )
-        .copyWith(
-          headlineMedium: base.textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.5,
-          ),
-          headlineSmall: base.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.3,
-          ),
-          titleLarge: base.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-          titleMedium: base.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-          labelLarge: base.textTheme.labelLarge?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        );
+    final textTheme = _textTheme(base.textTheme, scheme);
 
     return base.copyWith(
       textTheme: textTheme,
       appBarTheme: AppBarTheme(
-        backgroundColor: scheme.surface,
+        backgroundColor: DwaColors.canvas,
         foregroundColor: scheme.onSurface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        scrolledUnderElevation: 0.5,
+        scrolledUnderElevation: 0,
         centerTitle: false,
+        titleSpacing: DwaSpacing.lg,
+        shape: const Border(
+          bottom: BorderSide(color: DwaColors.border),
+        ),
         titleTextStyle: textTheme.titleLarge?.copyWith(
           color: scheme.onSurface,
-          fontSize: 20,
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.2,
         ),
       ),
       cardTheme: CardThemeData(
-        color: Colors.white,
+        color: DwaColors.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-          side: BorderSide(color: scheme.outlineVariant),
+          borderRadius: BorderRadius.circular(DwaRadius.lg),
+          side: const BorderSide(color: DwaColors.border),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: Colors.white,
+        fillColor: DwaColors.surfaceMuted,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
+          horizontal: DwaSpacing.md,
+          vertical: 15,
         ),
+        labelStyle: textTheme.bodyMedium?.copyWith(color: DwaColors.inkMuted),
+        hintStyle: textTheme.bodyMedium?.copyWith(color: DwaColors.inkFaint),
+        helperStyle: textTheme.bodySmall?.copyWith(color: DwaColors.inkMuted),
+        errorStyle: textTheme.bodySmall?.copyWith(color: DwaColors.danger),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(color: scheme.outlineVariant),
+          borderRadius: BorderRadius.circular(DwaRadius.md),
+          borderSide: const BorderSide(color: DwaColors.border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(color: scheme.outlineVariant),
+          borderRadius: BorderRadius.circular(DwaRadius.md),
+          borderSide: const BorderSide(color: DwaColors.border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(color: scheme.primary, width: 1.6),
+          borderRadius: BorderRadius.circular(DwaRadius.md),
+          borderSide: const BorderSide(color: DwaColors.primary, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(color: scheme.error),
+          borderRadius: BorderRadius.circular(DwaRadius.md),
+          borderSide: const BorderSide(color: DwaColors.danger),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(color: scheme.error, width: 1.6),
+          borderRadius: BorderRadius.circular(DwaRadius.md),
+          borderSide: const BorderSide(color: DwaColors.danger, width: 1.5),
         ),
       ),
       chipTheme: base.chipTheme.copyWith(
-        backgroundColor: Colors.white,
-        selectedColor: scheme.primaryContainer,
-        side: BorderSide(color: scheme.outlineVariant),
+        backgroundColor: DwaColors.surface,
+        selectedColor: DwaColors.primarySoft,
+        side: const BorderSide(color: DwaColors.border),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(DwaRadius.sm),
         ),
-        labelStyle: textTheme.labelLarge,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        labelStyle: textTheme.labelLarge?.copyWith(color: DwaColors.ink),
+        secondaryLabelStyle:
+            textTheme.labelLarge?.copyWith(color: DwaColors.onPrimarySoft),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: const Size(0, 48),
+          padding: const EdgeInsets.symmetric(horizontal: DwaSpacing.lg),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(DwaRadius.md),
           ),
           textStyle: textTheme.labelLarge,
         ),
@@ -137,24 +142,60 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(0, 48),
-          side: BorderSide(color: scheme.outlineVariant),
+          padding: const EdgeInsets.symmetric(horizontal: DwaSpacing.lg),
+          foregroundColor: DwaColors.primary,
+          side: const BorderSide(color: DwaColors.borderStrong),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(DwaRadius.md),
           ),
           textStyle: textTheme.labelLarge,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
+          minimumSize: const Size(0, 44),
+          foregroundColor: DwaColors.primary,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(DwaRadius.sm),
+          ),
           textStyle: textTheme.labelLarge,
         ),
       ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? DwaColors.primarySoft
+                : DwaColors.surface,
+          ),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? DwaColors.onPrimarySoft
+                : DwaColors.inkMuted,
+          ),
+          side: const WidgetStatePropertyAll(
+            BorderSide(color: DwaColors.border),
+          ),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(DwaRadius.md),
+            ),
+          ),
+          textStyle: WidgetStatePropertyAll(textTheme.labelLarge),
+          padding: const WidgetStatePropertyAll(
+            EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          ),
+        ),
+      ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: Colors.white,
+        backgroundColor: DwaColors.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        height: 68,
-        indicatorColor: scheme.primaryContainer,
+        height: 72,
+        indicatorColor: DwaColors.primarySoft,
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(DwaRadius.lg),
+        ),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => textTheme.labelMedium?.copyWith(
@@ -162,66 +203,178 @@ class AppTheme {
                 ? FontWeight.w700
                 : FontWeight.w500,
             color: states.contains(WidgetState.selected)
-                ? scheme.onPrimaryContainer
-                : scheme.onSurfaceVariant,
+                ? DwaColors.primary
+                : DwaColors.inkMuted,
+          ),
+        ),
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            size: 24,
+            color: states.contains(WidgetState.selected)
+                ? DwaColors.primary
+                : DwaColors.inkMuted,
           ),
         ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: scheme.primary,
-        foregroundColor: scheme.onPrimary,
-        elevation: 1,
+        backgroundColor: DwaColors.primary,
+        foregroundColor: DwaColors.onPrimary,
+        elevation: 2,
+        focusElevation: 2,
+        hoverElevation: 2,
+        extendedTextStyle: textTheme.labelLarge,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(DwaRadius.lg),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: const Color(0xFF1F2D2A),
-        contentTextStyle: textTheme.bodyMedium?.copyWith(color: Colors.white),
+        backgroundColor: DwaColors.ink,
+        contentTextStyle: textTheme.bodyMedium?.copyWith(
+          color: DwaColors.onPrimary,
+        ),
+        actionTextColor: const Color(0xFF9FE0D1),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(DwaRadius.md),
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: Colors.white,
+        backgroundColor: DwaColors.surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(DwaRadius.xl),
         ),
       ),
-      dividerTheme: DividerThemeData(
-        color: scheme.outlineVariant,
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: DwaColors.surface,
+        surfaceTintColor: Colors.transparent,
+        modalBackgroundColor: DwaColors.surface,
+        dragHandleColor: DwaColors.borderStrong,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(DwaRadius.xl),
+          ),
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: DwaColors.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 3,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(DwaRadius.lg),
+          side: const BorderSide(color: DwaColors.border),
+        ),
+        textStyle: textTheme.bodyMedium,
+      ),
+      dividerTheme: const DividerThemeData(
+        color: DwaColors.border,
         thickness: 1,
         space: 1,
       ),
       listTileTheme: ListTileThemeData(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: DwaSpacing.md,
+          vertical: 6,
+        ),
+        iconColor: DwaColors.inkMuted,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(DwaRadius.md),
         ),
       ),
-      progressIndicatorTheme: ProgressIndicatorThemeData(
-        color: scheme.primary,
-        linearTrackColor: scheme.surfaceContainerHighest,
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: DwaColors.primary,
+        linearTrackColor: DwaColors.surfaceMuted,
         linearMinHeight: 6,
+      ),
+    );
+  }
+
+  static TextTheme _textTheme(TextTheme base, ColorScheme scheme) {
+    final themed = base.apply(
+      bodyColor: scheme.onSurface,
+      displayColor: scheme.onSurface,
+    );
+    return themed.copyWith(
+      displaySmall: themed.displaySmall?.copyWith(
+        fontSize: 32,
+        height: 1.2,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.6,
+      ),
+      headlineMedium: themed.headlineMedium?.copyWith(
+        fontSize: 26,
+        height: 1.25,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.4,
+      ),
+      headlineSmall: themed.headlineSmall?.copyWith(
+        fontSize: 22,
+        height: 1.3,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.2,
+      ),
+      titleLarge: themed.titleLarge?.copyWith(
+        fontSize: 20,
+        height: 1.3,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.2,
+      ),
+      titleMedium: themed.titleMedium?.copyWith(
+        fontSize: 17,
+        height: 1.35,
+        fontWeight: FontWeight.w600,
+      ),
+      titleSmall: themed.titleSmall?.copyWith(
+        fontSize: 15,
+        height: 1.35,
+        fontWeight: FontWeight.w600,
+      ),
+      bodyLarge: themed.bodyLarge?.copyWith(
+        fontSize: 16,
+        height: 1.5,
+      ),
+      bodyMedium: themed.bodyMedium?.copyWith(
+        fontSize: 14,
+        height: 1.45,
+      ),
+      bodySmall: themed.bodySmall?.copyWith(
+        fontSize: 13,
+        height: 1.4,
+      ),
+      labelLarge: themed.labelLarge?.copyWith(
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+      ),
+      labelMedium: themed.labelMedium?.copyWith(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+      ),
+      labelSmall: themed.labelSmall?.copyWith(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.1,
       ),
     );
   }
 }
 
 /// Semantic colours shared by badges, charts and status pills.
+///
+/// Kept as the stable public names used across the codebase; values now come
+/// from [DwaColors] so there is a single source of truth.
 class AppColors {
   const AppColors._();
 
-  static const Color success = Color(0xFF15803D);
-  static const Color successSurface = Color(0xFFDCFCE7);
-  static const Color warning = Color(0xFFB45309);
-  static const Color warningSurface = Color(0xFFFEF3C7);
-  static const Color danger = Color(0xFFB91C1C);
-  static const Color dangerSurface = Color(0xFFFEE2E2);
-  static const Color neutral = Color(0xFF475569);
-  static const Color neutralSurface = Color(0xFFF1F5F9);
+  static const Color success = DwaColors.success;
+  static const Color successSurface = DwaColors.successSoft;
+  static const Color warning = DwaColors.guard;
+  static const Color warningSurface = DwaColors.guardSoft;
+  static const Color danger = DwaColors.danger;
+  static const Color dangerSurface = DwaColors.dangerSoft;
+  static const Color neutral = DwaColors.inkMuted;
+  static const Color neutralSurface = DwaColors.surfaceMuted;
+  static const Color info = DwaColors.info;
+  static const Color infoSurface = DwaColors.infoSoft;
 }
 
 /// Small rounded label used for expiry, stock and role states.
@@ -241,27 +394,37 @@ class StatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 14, color: foreground),
-            const SizedBox(width: 4),
+    return Semantics(
+      label: label,
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(DwaRadius.pill),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 14, color: foreground),
+              const SizedBox(width: 5),
+            ],
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: foreground,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.1,
+                    ),
+              ),
+            ),
           ],
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: foreground,
-                  fontWeight: FontWeight.w700,
-                ),
-          ),
-        ],
+        ),
       ),
     );
   }

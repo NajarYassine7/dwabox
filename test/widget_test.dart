@@ -186,7 +186,7 @@ void main() {
     await tester.pumpWidget(_app(onboarded: true));
     await _settle(tester);
 
-    await tester.tap(find.text('RDV').last);
+    await tester.tap(find.text('Agenda').last);
     await _settle(tester);
     expect(find.text('Aucun rendez-vous prévu'), findsOneWidget);
     expect(find.text('Rendez-vous'), findsWidgets);

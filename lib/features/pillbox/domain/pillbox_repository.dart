@@ -56,5 +56,15 @@ abstract interface class PillboxRepository {
     String? notes,
   });
 
+  /// Updates an existing appointment in place, keeping its identity.
+  Future<void> updateAppointment({
+    required int id,
+    required int memberId,
+    required String title,
+    required DateTime scheduledAt,
+    String? location,
+    String? notes,
+  });
+
   Future<void> deleteAppointment(int id);
 }

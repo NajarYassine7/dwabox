@@ -14,6 +14,7 @@ import 'core/clock/clock.dart';
 import 'core/legal.dart';
 import 'core/providers.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/dwa_tokens.dart';
 import 'features/auth/domain/auth_models.dart';
 import 'features/auth/presentation/auth_screen.dart';
 import 'features/inventory/domain/expiry.dart';
@@ -25,12 +26,17 @@ import 'features/pillbox/domain/pillbox_models.dart';
 import 'features/settings/domain/app_settings.dart';
 import 'features/sync/data/cloud_sync_service.dart';
 import 'firebase_options.dart';
+import 'ui/components/dwa_components.dart';
 
 part 'ui/alerts_part.dart';
 part 'ui/appointments_part.dart';
 part 'ui/history_part.dart';
+part 'ui/inventory_part.dart';
 part 'ui/media_part.dart';
+part 'ui/pillbox_part.dart';
+part 'ui/pharmacies_part.dart';
 part 'ui/schedule_part.dart';
+part 'ui/settings_part.dart';
 part 'ui/users_part.dart';
 
 Future<void> main() async {
@@ -119,14 +125,28 @@ class _StartupScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
+    final theme = Theme.of(context);
+    return Scaffold(
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.medical_services_outlined, size: 40),
-            SizedBox(height: 16),
-            CircularProgressIndicator(),
+            const DwaBrandMark(size: 56),
+            const SizedBox(height: DwaSpacing.md),
+            Text('DwaBox', style: theme.textTheme.headlineSmall),
+            const SizedBox(height: DwaSpacing.xxs),
+            Text(
+              'Votre pharmacie familiale',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: DwaColors.inkMuted,
+              ),
+            ),
+            const SizedBox(height: DwaSpacing.xl),
+            const SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
           ],
         ),
       ),
@@ -142,32 +162,11 @@ class _StartupError extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.error_outline, size: 48),
-              const SizedBox(height: 12),
-              const Text(
-                'Impossible d’ouvrir les données locales.',
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '$error',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: () => ref.invalidate(appSettingsProvider),
-                child: const Text('Réessayer'),
-              ),
-            ],
-          ),
-        ),
+      body: DwaErrorState(
+        title: 'Données locales inaccessibles',
+        message: 'Impossible d’ouvrir les données locales de DwaBox.',
+        detail: '$error',
+        onRetry: () => ref.invalidate(appSettingsProvider),
       ),
     );
   }
@@ -184,43 +183,79 @@ class _AuthErrorScreen extends ConsumerWidget {
     return Scaffold(
       body: SafeArea(
         child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(DwaSpacing.xl),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(
-                    Icons.cloud_off_outlined,
-                    size: 48,
-                    color: AppColors.warning,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Connexion au foyer impossible',
-                    style: theme.textTheme.titleLarge,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '$error',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: 20),
-                  FilledButton.icon(
-                    onPressed: () => ref.invalidate(authStateProvider),
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Réessayer'),
-                  ),
-                  const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: () async {
-                      await ref.read(authRepositoryProvider)?.signOut();
-                      ref.invalidate(authStateProvider);
-                    },
-                    child: const Text('Se déconnecter'),
+                  const Center(child: DwaBrandMark(size: 48, radius: 16)),
+                  const SizedBox(height: DwaSpacing.lg),
+                  DwaCard(
+                    padding: const EdgeInsets.all(DwaSpacing.lg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: AppColors.warningSurface,
+                                borderRadius:
+                                    BorderRadius.circular(DwaRadius.md),
+                              ),
+                              child: const Icon(
+                                Icons.cloud_off_outlined,
+                                size: 20,
+                                color: AppColors.warning,
+                              ),
+                            ),
+                            const SizedBox(width: DwaSpacing.sm),
+                            Expanded(
+                              child: Text(
+                                'Connexion au foyer impossible',
+                                style: theme.textTheme.titleLarge,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: DwaSpacing.sm),
+                        Text('$error', style: theme.textTheme.bodyMedium),
+                        const SizedBox(height: DwaSpacing.xs),
+                        Text(
+                          'Votre armoire locale reste disponible sur cet '
+                          'appareil. Vérifiez votre connexion, puis réessayez.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: DwaColors.inkMuted,
+                          ),
+                        ),
+                        const SizedBox(height: DwaSpacing.lg),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed: () =>
+                                ref.invalidate(authStateProvider),
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Réessayer'),
+                          ),
+                        ),
+                        const SizedBox(height: DwaSpacing.xxs),
+                        TextButton.icon(
+                          onPressed: () async {
+                            await ref.read(authRepositoryProvider)?.signOut();
+                            ref.invalidate(authStateProvider);
+                          },
+                          icon: const Icon(Icons.logout, size: 18),
+                          label: const Text('Se déconnecter'),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -482,6 +517,7 @@ class _DwaBoxShellState extends ConsumerState<DwaBoxShell> {
     final profile = ref.watch(currentProfileProvider);
     final isAdmin = ref.watch(isAdminProvider);
     final sync = ref.watch(initialSyncProvider);
+    final cloud = ref.watch(cloudSyncProvider);
     // Keep household accounts loaded so they can be picked in reminders.
     ref.watch(householdMembersProvider);
 
@@ -492,57 +528,53 @@ class _DwaBoxShellState extends ConsumerState<DwaBoxShell> {
         onAddSchedule: isAdmin ? () => _openAddSchedule(context) : null,
       ),
       const _InventoryView(),
-      const _PillboxView(),
+      _PillboxView(
+        onAddSchedule: isAdmin ? () => _openAddSchedule(context) : null,
+      ),
       const _PharmaciesView(),
       const _AppointmentsView(),
     ];
 
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: 20,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        titleSpacing: DwaSpacing.screen,
+        title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('DwaBox'),
-            if (profile != null)
-              Text(
-                profile.householdName,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+            const DwaBrandMark(size: 26),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'DwaBox',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                  if (profile != null)
+                    Text(
+                      profile.householdName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: DwaColors.inkMuted,
+                      ),
+                    ),
+                ],
               ),
+            ),
           ],
         ),
         actions: [
-          if (profile != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: _RoleBadge(role: profile.role),
-            ),
-          if (sync.isLoading)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 8),
-              child: SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            )
-          else if (sync.hasError)
-            IconButton(
-              tooltip: 'Synchronisation indisponible',
-              onPressed: _syncNow,
-              icon: const Icon(Icons.cloud_off_outlined),
-            ),
-          if (isAdmin && ref.watch(firebaseBootstrapProvider).available)
-            IconButton(
-              tooltip: 'Utilisateurs',
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const _UsersPage()),
-              ),
-              icon: const Icon(Icons.group_outlined),
-            ),
+          _SyncStatusButton(
+            sync: sync,
+            enabled: cloud != null,
+            onPressed: _syncNow,
+          ),
           IconButton(
             tooltip: 'Paramètres',
             onPressed: () => Navigator.of(context).push(
@@ -572,36 +604,42 @@ class _DwaBoxShellState extends ConsumerState<DwaBoxShell> {
           ),
         _ => null,
       },
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
-        onDestinationSelected: (index) => setState(() => _currentIndex = index),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.space_dashboard_outlined),
-            selectedIcon: Icon(Icons.space_dashboard),
-            label: 'Accueil',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.inventory_2_outlined),
-            selectedIcon: Icon(Icons.inventory_2),
-            label: 'Inventaire',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.schedule_outlined),
-            selectedIcon: Icon(Icons.schedule),
-            label: 'Pilulier',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.local_pharmacy_outlined),
-            selectedIcon: Icon(Icons.local_pharmacy),
-            label: 'Garde',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.event_note_outlined),
-            selectedIcon: Icon(Icons.event_note),
-            label: 'RDV',
-          ),
-        ],
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: DwaColors.border)),
+        ),
+        child: NavigationBar(
+          selectedIndex: _currentIndex,
+          onDestinationSelected: (index) =>
+              setState(() => _currentIndex = index),
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.space_dashboard_outlined),
+              selectedIcon: Icon(Icons.space_dashboard),
+              label: 'Accueil',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.inventory_2_outlined),
+              selectedIcon: Icon(Icons.inventory_2),
+              label: 'Inventaire',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.schedule_outlined),
+              selectedIcon: Icon(Icons.schedule),
+              label: 'Pilulier',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.local_pharmacy_outlined),
+              selectedIcon: Icon(Icons.local_pharmacy),
+              label: 'Pharmacies',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.event_note_outlined),
+              selectedIcon: Icon(Icons.event_note),
+              label: 'Agenda',
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -616,9 +654,8 @@ class _DwaBoxShellState extends ConsumerState<DwaBoxShell> {
       await cloud.pullAll();
       if (cloud.canManage) await cloud.pushAll();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Foyer synchronisé.')),
-        );
+        showDwaSnack(context, 'Foyer synchronisé.');
+        ref.invalidate(initialSyncProvider);
       }
     } catch (error) {
       _snack(_messageFor(error));
@@ -627,226 +664,14 @@ class _DwaBoxShellState extends ConsumerState<DwaBoxShell> {
 
   void _snack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    showDwaSnack(context, message);
   }
 
   Future<void> _openMedicineDialog(
     BuildContext context, {
     Medicine? medicine,
-  }) async {
-    final nameController = TextEditingController(text: medicine?.name ?? '');
-    final quantityController =
-        TextEditingController(text: '${medicine?.quantity ?? 10}');
-    final thresholdController =
-        TextEditingController(text: '${medicine?.lowStockThreshold ?? 3}');
-    var expiryDate = medicine?.expiryDate ??
-        (medicine == null ? DateTime.now().add(const Duration(days: 60)) : null);
-    var categoryId = medicine?.categoryId;
-    var photoPath = medicine?.photoPath;
-
-    final categories = [
-      ...ref.read(categoriesProvider).asData?.value ?? const <Category>[],
-    ];
-    if (categoryId == null && categories.isNotEmpty) {
-      categoryId = categories.first.id;
-    }
-
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(builder: (context, setDialogState) {
-          return AlertDialog(
-            title: Text(
-              medicine == null ? 'Ajouter un médicament' : 'Modifier le médicament',
-            ),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextField(
-                    controller: nameController,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(
-                      labelText: 'Nom du médicament',
-                      prefixIcon: Icon(Icons.medication_outlined),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<int?>(
-                    key: ValueKey('category-$categoryId-${categories.length}'),
-                    initialValue: categoryId,
-                    decoration: const InputDecoration(
-                      labelText: 'Catégorie',
-                      prefixIcon: Icon(Icons.category_outlined),
-                    ),
-                    items: [
-                      const DropdownMenuItem<int?>(
-                        value: null,
-                        child: Text('Sans catégorie'),
-                      ),
-                      for (final category in categories)
-                        DropdownMenuItem<int?>(
-                          value: category.id,
-                          child: Text(category.name),
-                        ),
-                      const DropdownMenuItem<int?>(
-                        value: _newCategoryValue,
-                        child: Text('Autre (nouvelle catégorie)...'),
-                      ),
-                    ],
-                    onChanged: (value) async {
-                      if (value != _newCategoryValue) {
-                        setDialogState(() => categoryId = value);
-                        return;
-                      }
-                      final created = await _askNewCategory(context);
-                      setDialogState(() {
-                        if (created != null) {
-                          categories.removeWhere((c) => c.id == created.id);
-                          categories.add(created);
-                          categoryId = created.id;
-                        }
-                      });
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: quantityController,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Quantité',
-                            prefixIcon: Icon(Icons.numbers),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: TextField(
-                          controller: thresholdController,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Seuil faible',
-                            prefixIcon: Icon(Icons.speed_outlined),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.event_outlined, size: 20),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            expiryDate == null
-                                ? 'Sans date de péremption'
-                                : 'Expiration : ${_fmtDate(expiryDate)}',
-                          ),
-                        ),
-                        if (expiryDate != null)
-                          IconButton(
-                            tooltip: 'Retirer la date',
-                            onPressed: () =>
-                                setDialogState(() => expiryDate = null),
-                            icon: const Icon(Icons.close, size: 18),
-                          ),
-                        TextButton(
-                          onPressed: () async {
-                            final picked = await showDatePicker(
-                              context: context,
-                              initialDate: expiryDate ?? DateTime.now(),
-                              firstDate: DateTime(2020),
-                              lastDate: DateTime(2035),
-                            );
-                            if (picked != null) {
-                              setDialogState(() => expiryDate = picked);
-                            }
-                          },
-                          child: const Text('Choisir'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (_photosSupported) ...[
-                    const SizedBox(height: 12),
-                    _PhotoField(
-                      path: photoPath,
-                      onChanged: (value) =>
-                          setDialogState(() => photoPath = value),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Annuler'),
-              ),
-              FilledButton(
-                onPressed: () async {
-                  final name = nameController.text.trim();
-                  if (name.isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Indiquez le nom du médicament.'),
-                      ),
-                    );
-                    return;
-                  }
-                  final draft = MedicineDraft(
-                    name: name,
-                    categoryId: categoryId,
-                    quantity: int.tryParse(quantityController.text.trim()) ?? 1,
-                    expiryDate: expiryDate,
-                    lowStockThreshold:
-                        int.tryParse(thresholdController.text.trim()) ?? 3,
-                    photoPath: photoPath,
-                  );
-                  try {
-                    if (medicine == null) {
-                      await ref
-                          .read(inventoryRepositoryProvider)
-                          .addMedicine(draft);
-                    } else {
-                      await ref
-                          .read(inventoryRepositoryProvider)
-                          .updateMedicine(medicine.id, draft);
-                    }
-                    if (dialogContext.mounted) Navigator.pop(dialogContext);
-                  } catch (error) {
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(_messageFor(error))),
-                    );
-                  }
-                },
-                child: const Text('Enregistrer'),
-              ),
-            ],
-          );
-        });
-      },
-    );
-
-    nameController.dispose();
-    quantityController.dispose();
-    thresholdController.dispose();
+  }) {
+    return _openMedicineEditor(context, medicine: medicine);
   }
 
   Future<List<_PersonChoice>> _peopleOrAsk(BuildContext context) async {
@@ -858,44 +683,6 @@ class _DwaBoxShellState extends ConsumerState<DwaBoxShell> {
     return people;
   }
 
-  /// Asks for a category name, stores it and returns it, so it becomes one
-  /// of the options for every next medicine.
-  Future<Category?> _askNewCategory(BuildContext context) async {
-    final controller = TextEditingController();
-    final name = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Nouvelle catégorie'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(labelText: 'Nom de la catégorie'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.pop(dialogContext, controller.text.trim()),
-            child: const Text('Ajouter'),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (name == null || name.isEmpty) return null;
-    try {
-      final id = await ref.read(inventoryRepositoryProvider).addCategory(name);
-      return Category(id: id, name: name);
-    } catch (error) {
-      _snack(_messageFor(error));
-      return null;
-    }
-  }
-
   Future<void> _openAddSchedule(BuildContext context) async {
     final people = await _peopleOrAsk(context);
     if (!context.mounted) return;
@@ -905,12 +692,11 @@ class _DwaBoxShellState extends ConsumerState<DwaBoxShell> {
       return;
     }
 
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => _AddScheduleDialog(
-        people: people,
-        medicines: medicines,
-      ),
+    await _openScheduleEditor(
+      context,
+      ref,
+      people: people,
+      medicines: medicines,
     );
   }
 
@@ -921,57 +707,93 @@ class _DwaBoxShellState extends ConsumerState<DwaBoxShell> {
       _snack('Ajoutez un membre avant un rendez-vous.');
       return;
     }
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => _AddAppointmentDialog(people: people),
+    await _openAppointmentEditor(
+      context,
+      ref,
+      people: people,
     );
   }
 
   Future<void> _openAddMember(BuildContext context) async {
-    final nameController = TextEditingController();
-    await showDialog<void>(
+    final name = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Ajouter un membre'),
-        content: TextField(
-          controller: nameController,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(
-            labelText: 'Nom du membre de la famille',
-            prefixIcon: Icon(Icons.person_outline),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              final name = nameController.text.trim();
-              if (name.isEmpty) return;
-              try {
-                await ref.read(pillboxRepositoryProvider).addMember(name);
-                if (dialogContext.mounted) Navigator.pop(dialogContext);
-              } catch (error) {
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(_messageFor(error))),
-                );
-              }
-            },
-            child: const Text('Ajouter'),
-          ),
-        ],
+      builder: (_) => DwaTextInputDialog(
+        title: 'Ajouter un membre',
+        label: 'Nom du membre de la famille',
+        confirmLabel: 'Ajouter',
+        prefixIcon: Icons.person_outline,
+        textCapitalization: TextCapitalization.words,
+        validator: (value) => value.trim().isEmpty
+            ? 'Indiquez le nom du membre.'
+            : null,
       ),
     );
-    nameController.dispose();
+    if (name == null || name.isEmpty || !context.mounted) return;
+    try {
+      await ref.read(pillboxRepositoryProvider).addMember(name);
+    } catch (error) {
+      if (!context.mounted) return;
+      showDwaSnack(context, _messageFor(error));
+    }
   }
 }
 
 // ---------------------------------------------------------------------------
 // Dashboard
 // ---------------------------------------------------------------------------
+
+/// Compact sync indicator. It only claims success once an initial sync has
+/// actually completed for a signed-in household.
+class _SyncStatusButton extends StatelessWidget {
+  const _SyncStatusButton({
+    required this.sync,
+    required this.enabled,
+    required this.onPressed,
+  });
+
+  final AsyncValue<void> sync;
+  final bool enabled;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!enabled) return const SizedBox.shrink();
+    if (sync.isLoading) {
+      return const Tooltip(
+        message: 'Synchronisation en cours',
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 14),
+          child: SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      );
+    }
+    if (sync.hasError) {
+      return IconButton(
+        tooltip: 'Synchronisation incomplète — réessayer',
+        onPressed: onPressed,
+        icon: const Icon(
+          Icons.cloud_off_outlined,
+          color: AppColors.warning,
+        ),
+      );
+    }
+    if (sync.hasValue) {
+      return IconButton(
+        tooltip: 'Foyer synchronisé — synchroniser à nouveau',
+        onPressed: onPressed,
+        icon: const Icon(
+          Icons.cloud_done_outlined,
+          color: AppColors.success,
+        ),
+      );
+    }
+    return const SizedBox.shrink();
+  }
+}
 
 class _DashboardView extends ConsumerWidget {
   const _DashboardView({
@@ -988,224 +810,165 @@ class _DashboardView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final profile = ref.watch(currentProfileProvider);
+    final medicinesAsync = ref.watch(medicinesProvider);
+    final occurrencesAsync = ref.watch(todayOccurrencesProvider);
     final stats = ref.watch(inventoryStatsProvider);
-    final medicines = ref.watch(medicinesProvider).asData?.value ?? const [];
-    final occurrences =
-        ref.watch(todayOccurrencesProvider).asData?.value ?? const [];
     final calculator = ref.watch(expiryCalculatorProvider);
     final today = ref.watch(todayProvider);
+    final now = ref.watch(clockProvider).now();
 
+    final stillLoading =
+        (medicinesAsync.isLoading && !medicinesAsync.hasValue) ||
+            (occurrencesAsync.isLoading && !occurrencesAsync.hasValue);
+    if (stillLoading) return const _DashboardSkeleton();
+
+    final error = medicinesAsync.error ?? occurrencesAsync.error;
+    if (error != null) {
+      return DwaErrorState(
+        title: 'Impossible d’afficher votre foyer',
+        message: 'Les données locales n’ont pas pu être lues.',
+        detail: _messageFor(error),
+        onRetry: () {
+          ref.invalidate(medicinesProvider);
+          ref.invalidate(todayOccurrencesProvider);
+          ref.invalidate(inventoryRepositoryProvider);
+          ref.invalidate(pillboxRepositoryProvider);
+        },
+      );
+    }
+
+    final medicines = medicinesAsync.asData?.value ?? const <Medicine>[];
+    final occurrences = [
+      ...occurrencesAsync.asData?.value ?? const <DoseOccurrence>[],
+    ]..sort((a, b) => a.timeMinutes.compareTo(b.timeMinutes));
     final taken = occurrences.where((item) => item.isTaken).length;
     final progress = occurrences.isEmpty ? 0.0 : taken / occurrences.length;
     final alerts = buildStockAlerts(medicines, calculator, today);
-    final watchlist = alerts.take(6).toList();
+    final watchlist = alerts.take(4).toList();
+    DoseOccurrence? nextDose;
+    for (final occurrence in occurrences) {
+      if (!occurrence.isTaken) {
+        nextDose = occurrence;
+        break;
+      }
+    }
+    final canManage = profile?.canManageHousehold ?? false;
+
+    void openInventory(ExpiryStatus? status) {
+      final notifier = ref.read(inventoryFilterProvider.notifier);
+      if (status == null) {
+        notifier.clear();
+      } else {
+        notifier.setStatus(status);
+      }
+      onNavigate(1);
+    }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+      padding: const EdgeInsets.fromLTRB(
+        DwaSpacing.screen,
+        DwaSpacing.xs,
+        DwaSpacing.screen,
+        96,
+      ),
       children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
+        DwaPageHeader(
+          overline: 'Aujourd’hui · ${_todayLabel(today)}',
+          title: 'Bonjour ${profile?.displayName ?? ''}'.trim(),
+          trailing: profile == null ? null : _RoleBadge(role: profile.role),
+        ),
+        const SizedBox(height: DwaSpacing.md),
+        _TodayProgressCard(
+          taken: taken,
+          total: occurrences.length,
+          progress: progress,
+          nextDose: nextDose,
+          nowMinutes: now.hour * 60 + now.minute,
+          onOpenPillbox: () => onNavigate(2),
+        ),
+        if (medicines.isEmpty && canManage) ...[
+          const SizedBox(height: DwaSpacing.md),
+          DwaEmptyState(
+            icon: Icons.inventory_2_outlined,
+            title: 'Votre inventaire est vide',
+            message: 'Ajoutez un premier médicament pour suivre les quantités '
+                'et les dates de péremption.',
+            actionLabel: 'Ajouter un médicament',
+            onAction: onAddMedicine,
+          ),
+        ],
+        const SizedBox(height: DwaSpacing.xl),
+        _InventorySummaryCard(
+          stats: stats,
+          onOpenAll: () => openInventory(null),
+          onOpenExpiringSoon: () => openInventory(ExpiryStatus.expiringSoon),
+          onOpenExpired: () => openInventory(ExpiryStatus.expired),
+          onOpenLowStock: () => openInventory(null),
+        ),
+        const SizedBox(height: DwaSpacing.xl),
+        DwaSectionHeader(
+          title: 'Alertes',
+          count: alerts.length,
+          actionLabel: watchlist.isNotEmpty ? 'Tout voir' : null,
+          onAction: watchlist.isEmpty ? null : () => openInventory(null),
+        ),
+        const SizedBox(height: DwaSpacing.sm - 2),
+        if (watchlist.isEmpty)
+          DwaCard(
             child: Row(
               children: [
-                CircleAvatar(
-                  radius: 26,
-                  backgroundColor: theme.colorScheme.primaryContainer,
-                  child: Text(
-                    _initials(profile?.displayName ?? 'DwaBox'),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: theme.colorScheme.onPrimaryContainer,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 14),
+                const Icon(Icons.verified_outlined, color: AppColors.success),
+                const SizedBox(width: DwaSpacing.sm),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Bonjour ${profile?.displayName ?? ''}'.trim(),
-                        style: theme.textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        _todayLabel(today),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                _RoleBadge(role: profile?.role ?? UserRole.viewer),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-          childAspectRatio: 1.55,
-          children: [
-            _StatCard(
-              label: 'Médicaments',
-              value: '${stats.total}',
-              icon: Icons.inventory_2_outlined,
-              color: theme.colorScheme.primary,
-              surface: theme.colorScheme.primaryContainer,
-              onTap: () => onNavigate(1),
-            ),
-            _StatCard(
-              label: 'Expire bientôt',
-              value: '${stats.expiringSoon}',
-              icon: Icons.warning_amber,
-              color: AppColors.warning,
-              surface: AppColors.warningSurface,
-              onTap: () => onNavigate(1),
-            ),
-            _StatCard(
-              label: 'Périmés',
-              value: '${stats.expired}',
-              icon: Icons.error_outline,
-              color: AppColors.danger,
-              surface: AppColors.dangerSurface,
-              onTap: () => onNavigate(1),
-            ),
-            _StatCard(
-              label: 'Stock faible',
-              value: '${stats.lowStock + stats.outOfStock}',
-              icon: Icons.speed_outlined,
-              color: AppColors.neutral,
-              surface: AppColors.neutralSurface,
-              onTap: () => onNavigate(1),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Prises du jour',
-                        style: theme.textTheme.titleMedium,
-                      ),
-                    ),
-                    Text(
-                      '$taken/${occurrences.length}',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
-                  child: LinearProgressIndicator(value: progress),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  occurrences.isEmpty
-                      ? 'Aucune prise programmée pour aujourd’hui.'
-                      : progress >= 1
-                          ? 'Toutes les prises du jour sont enregistrées.'
-                          : 'Il reste ${occurrences.length - taken} prise(s) à '
-                              'enregistrer aujourd’hui.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    onPressed: () => onNavigate(2),
-                    icon: const Icon(Icons.arrow_forward, size: 18),
-                    label: const Text('Ouvrir le pilulier'),
+                  child: Text(
+                    'Aucune alerte de péremption ou de stock.',
+                    style: theme.textTheme.bodyMedium,
                   ),
                 ),
               ],
-            ),
-          ),
-        ),
-        _NextAppointmentCard(onOpen: () => onNavigate(4)),
-        const SizedBox(height: 20),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                alerts.isEmpty ? 'Alertes' : 'Alertes (${alerts.length})',
-                style: theme.textTheme.titleMedium,
-              ),
-            ),
-            if (watchlist.isNotEmpty)
-              TextButton(
-                onPressed: () => onNavigate(1),
-                child: const Text('Tout voir'),
-              ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        if (watchlist.isEmpty)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Row(
-                children: [
-                  const Icon(Icons.verified_outlined, color: AppColors.success),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Aucune alerte de péremption ou de stock.',
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                  ),
-                ],
-              ),
             ),
           )
         else
-          Card(
+          DwaCard(
+            padding: EdgeInsets.zero,
             child: Column(
               children: [
                 for (var i = 0; i < watchlist.length; i++) ...[
                   if (i > 0) const Divider(height: 1),
-                  _AlertTile(alert: watchlist[i]),
+                  _AlertTile(
+                    alert: watchlist[i],
+                    onTap: () => openInventory(
+                      switch (watchlist[i].kind) {
+                        StockAlertKind.expired => ExpiryStatus.expired,
+                        StockAlertKind.expiringSoon =>
+                          ExpiryStatus.expiringSoon,
+                        StockAlertKind.outOfStock => null,
+                        StockAlertKind.lowStock => null,
+                      },
+                    ),
+                  ),
                 ],
               ],
             ),
           ),
-        if (profile?.canManageHousehold ?? false) ...[
-          const SizedBox(height: 20),
-          Text('Actions rapides', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 8),
-          Row(
+        _NextAppointmentCard(onOpen: () => onNavigate(4)),
+        if (canManage) ...[
+          const SizedBox(height: DwaSpacing.xl),
+          const DwaSectionHeader(title: 'Actions rapides'),
+          const SizedBox(height: DwaSpacing.sm - 2),
+          Wrap(
+            spacing: DwaSpacing.sm,
+            runSpacing: DwaSpacing.sm,
             children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: onAddMedicine,
-                  icon: const Icon(Icons.add_circle_outline),
-                  label: const Text('Médicament'),
-                ),
+              OutlinedButton.icon(
+                onPressed: onAddMedicine,
+                icon: const Icon(Icons.add_circle_outline),
+                label: const Text('Médicament'),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: onAddSchedule,
-                  icon: const Icon(Icons.alarm_add),
-                  label: const Text('Rappel'),
-                ),
+              OutlinedButton.icon(
+                onPressed: onAddSchedule,
+                icon: const Icon(Icons.alarm_add),
+                label: const Text('Rappel'),
               ),
             ],
           ),
@@ -1215,58 +978,285 @@ class _DashboardView extends ConsumerWidget {
   }
 }
 
-class _StatCard extends StatelessWidget {
-  const _StatCard({
+/// Pine hero card summarising today's doses and the next dose to take.
+class _TodayProgressCard extends StatelessWidget {
+  const _TodayProgressCard({
+    required this.taken,
+    required this.total,
+    required this.progress,
+    required this.nextDose,
+    required this.nowMinutes,
+    required this.onOpenPillbox,
+  });
+
+  final int taken;
+  final int total;
+  final double progress;
+  final DoseOccurrence? nextDose;
+  final int nowMinutes;
+  final VoidCallback onOpenPillbox;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    const cream = DwaColors.onPrimary;
+    final remaining = total - taken;
+    final summary = total == 0
+        ? 'Aucune prise programmée pour aujourd’hui.'
+        : progress >= 1
+            ? 'Toutes les prises du jour sont enregistrées.'
+            : remaining == 1
+                ? 'Il reste 1 prise à enregistrer aujourd’hui.'
+                : 'Il reste $remaining prises à enregistrer aujourd’hui.';
+    return Container(
+      padding: const EdgeInsets.all(DwaSpacing.lg),
+      decoration: BoxDecoration(
+        color: DwaColors.primary,
+        borderRadius: BorderRadius.circular(DwaRadius.lg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Prises du jour',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: cream.withValues(alpha: 0.78),
+                  ),
+                ),
+              ),
+              Text(
+                '$taken/$total',
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  color: cream,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(DwaRadius.pill),
+            child: LinearProgressIndicator(
+              value: total == 0 ? 0 : progress,
+              minHeight: 7,
+              backgroundColor: cream.withValues(alpha: 0.18),
+              valueColor: const AlwaysStoppedAnimation<Color>(cream),
+            ),
+          ),
+          const SizedBox(height: DwaSpacing.sm),
+          Text(
+            summary,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: cream.withValues(alpha: 0.8),
+              height: 1.45,
+            ),
+          ),
+          if (nextDose != null) ...[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: DwaSpacing.sm,
+                vertical: 10,
+              ),
+              decoration: BoxDecoration(
+                color: cream.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(DwaRadius.md),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.schedule,
+                    size: 18,
+                    color: cream.withValues(alpha: 0.85),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      '${nextDose!.timeMinutes < nowMinutes ? 'À prendre' : 'Prochaine prise'} · '
+                      '${nextDose!.timeLabel} · '
+                      '${nextDose!.medicine.name} · ${nextDose!.member.name}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: cream,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 2),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: onOpenPillbox,
+              style: TextButton.styleFrom(foregroundColor: cream),
+              icon: const Icon(Icons.arrow_forward, size: 18),
+              label: const Text('Ouvrir le pilulier'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Compact inventory metrics. Each metric opens the inventory screen with the
+/// matching existing filter where one exists.
+class _InventorySummaryCard extends StatelessWidget {
+  const _InventorySummaryCard({
+    required this.stats,
+    required this.onOpenAll,
+    required this.onOpenExpiringSoon,
+    required this.onOpenExpired,
+    required this.onOpenLowStock,
+  });
+
+  final InventoryStats stats;
+  final VoidCallback onOpenAll;
+  final VoidCallback onOpenExpiringSoon;
+  final VoidCallback onOpenExpired;
+  final VoidCallback onOpenLowStock;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return DwaCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              DwaSpacing.md,
+              DwaSpacing.xs,
+              DwaSpacing.xs,
+              DwaSpacing.xs,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Stock & péremption',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                TextButton(onPressed: onOpenAll, child: const Text('Tout voir')),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Row(
+            children: [
+              Expanded(
+                child: _InventoryMetric(
+                  label: 'Médicaments',
+                  value: stats.total,
+                  tone: DwaColors.ink,
+                  onTap: onOpenAll,
+                ),
+              ),
+              const _MetricDivider(),
+              Expanded(
+                child: _InventoryMetric(
+                  label: 'Expire bientôt',
+                  value: stats.expiringSoon,
+                  tone: AppColors.warning,
+                  onTap: onOpenExpiringSoon,
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 1),
+          Row(
+            children: [
+              Expanded(
+                child: _InventoryMetric(
+                  label: 'Périmés',
+                  value: stats.expired,
+                  tone: AppColors.danger,
+                  onTap: onOpenExpired,
+                ),
+              ),
+              const _MetricDivider(),
+              Expanded(
+                child: _InventoryMetric(
+                  label: 'Stock faible',
+                  value: stats.lowStock + stats.outOfStock,
+                  tone: AppColors.neutral,
+                  onTap: onOpenLowStock,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InventoryMetric extends StatelessWidget {
+  const _InventoryMetric({
     required this.label,
     required this.value,
-    required this.icon,
-    required this.color,
-    required this.surface,
+    required this.tone,
     required this.onTap,
   });
 
   final String label;
-  final String value;
-  final IconData icon;
-  final Color color;
-  final Color surface;
+  final int value;
+  final Color tone;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
-      clipBehavior: Clip.antiAlias,
+    return Semantics(
+      button: true,
+      label: '$label : $value',
+      excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          padding: const EdgeInsets.fromLTRB(
+            DwaSpacing.md,
+            DwaSpacing.sm,
+            DwaSpacing.sm,
+            DwaSpacing.sm,
+          ),
+          child: Row(
             children: [
-              Row(
-                children: [
-                  Icon(icon, size: 16, color: color),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$value',
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: value == 0 ? DwaColors.inkMuted : tone,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: DwaColors.inkMuted,
                       ),
                     ),
-                  ),
-                ],
-              ),
-              Text(
-                value,
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: value == '0' ? theme.colorScheme.onSurface : color,
+                  ],
                 ),
+              ),
+              const Icon(
+                Icons.chevron_right,
+                size: 18,
+                color: DwaColors.inkFaint,
               ),
             ],
           ),
@@ -1276,1606 +1266,46 @@ class _StatCard extends StatelessWidget {
   }
 }
 
-class _InventoryView extends ConsumerStatefulWidget {
-  const _InventoryView();
-
-  @override
-  ConsumerState<_InventoryView> createState() => _InventoryViewState();
-}
-
-class _InventoryViewState extends ConsumerState<_InventoryView> {
-  final _searchController = TextEditingController();
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
+class _MetricDivider extends StatelessWidget {
+  const _MetricDivider();
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final medicines = ref.watch(filteredMedicinesProvider);
-    final filter = ref.watch(inventoryFilterProvider);
-    final profile = ref.watch(currentProfileProvider);
-    final canManage = profile?.canManageHousehold ?? false;
-    final stats = ref.watch(inventoryStatsProvider);
-
-    return medicines.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, _) => _ErrorState(
-        message: 'Impossible de charger l’inventaire.',
-        detail: _messageFor(error),
-      ),
-      data: (list) => ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Inventaire',
-                  style: theme.textTheme.headlineSmall,
-                ),
-              ),
-              StatusPill(
-                label: '${stats.total} produit${stats.total > 1 ? 's' : ''}',
-                foreground: theme.colorScheme.onPrimaryContainer,
-                background: theme.colorScheme.primaryContainer,
-                icon: Icons.inventory_2_outlined,
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Suivez les quantités, les seuils et les dates de péremption.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            key: const Key('inventory-search'),
-            controller: _searchController,
-            onChanged: (value) =>
-                ref.read(inventoryFilterProvider.notifier).setQuery(value),
-            decoration: InputDecoration(
-              hintText: 'Rechercher un médicament',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: filter.query.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'Effacer la recherche',
-                      onPressed: () {
-                        _searchController.clear();
-                        ref.read(inventoryFilterProvider.notifier).setQuery('');
-                      },
-                      icon: const Icon(Icons.close),
-                    ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _FilterPill(
-                  label: 'Tous',
-                  selected: filter.status == null,
-                  onTap: () =>
-                      ref.read(inventoryFilterProvider.notifier).setStatus(null),
-                ),
-                for (final status in const [
-                  ExpiryStatus.valid,
-                  ExpiryStatus.expiringSoon,
-                  ExpiryStatus.expired,
-                ])
-                  Padding(
-                    padding: const EdgeInsets.only(left: 8),
-                    child: _FilterPill(
-                      label: switch (status) {
-                        ExpiryStatus.valid => 'Valides',
-                        ExpiryStatus.expiringSoon => 'Expire bientôt',
-                        ExpiryStatus.expired => 'Périmés',
-                        ExpiryStatus.noExpiry => 'Sans date',
-                      },
-                      selected: filter.status == status,
-                      onTap: () => ref
-                          .read(inventoryFilterProvider.notifier)
-                          .setStatus(status),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          if (!canManage) ...[
-            const SizedBox(height: 12),
-            const _ReadOnlyBanner(
-              message:
-                  'Votre rôle vous permet de consulter l’inventaire, sans le '
-                  'modifier.',
-            ),
-          ],
-          const SizedBox(height: 16),
-          if (list.isEmpty)
-            _EmptyState(
-              icon: Icons.inventory_2_outlined,
-              title: 'Aucun médicament',
-              message: filter.query.isNotEmpty || filter.status != null
-                  ? 'Aucun résultat pour ce filtre. Essayez une autre recherche.'
-                  : canManage
-                      ? 'Ajoutez votre premier médicament avec le bouton '
-                          '« Médicament ».'
-                      : 'Le responsable du foyer n’a pas encore ajouté de '
-                          'médicament.',
-            )
-          else
-            for (final medicine in list) ...[
-              _MedicineCard(
-                medicine: medicine,
-                canManage: canManage,
-                onEdit: canManage
-                    ? () {
-                        final shell = context
-                            .findAncestorStateOfType<_DwaBoxShellState>();
-                        shell?._openMedicineDialog(
-                          context,
-                          medicine: medicine,
-                        );
-                      }
-                    : null,
-                onDeleted: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('« ${medicine.name} » supprimé.'),
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 10),
-            ],
-        ],
-      ),
-    );
-  }
-}
-
-class _MedicineCard extends ConsumerWidget {
-  const _MedicineCard({
-    required this.medicine,
-    required this.canManage,
-    this.onEdit,
-    this.onDeleted,
-  });
-
-  final Medicine medicine;
-  final bool canManage;
-  final VoidCallback? onEdit;
-  final VoidCallback? onDeleted;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final calculator = ref.watch(expiryCalculatorProvider);
-    final today = ref.watch(todayProvider);
-    final visual = _visualFor(medicine.expiryStatus(calculator, today));
-    final stockColor = medicine.isOutOfStock
-        ? AppColors.danger
-        : medicine.isLowStock
-            ? AppColors.warning
-            : AppColors.success;
-
-    final card = Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onEdit,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (_photoExists(medicine.photoPath))
-                    _MedicineThumbnail(path: medicine.photoPath!, size: 46)
-                  else
-                    Container(
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color: visual.surface,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Icon(
-                        Icons.medication_outlined,
-                        color: visual.color,
-                      ),
-                    ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          medicine.name,
-                          style: theme.textTheme.titleMedium,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${medicine.categoryName ?? 'Général'} • '
-                          'Exp. ${_fmtDate(medicine.expiryDate)}',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  StatusPill(
-                    label: visual.label,
-                    foreground: visual.color,
-                    background: visual.surface,
-                    icon: visual.icon,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  StatusPill(
-                    label: medicine.isOutOfStock
-                        ? 'Rupture'
-                        : medicine.isLowStock
-                            ? 'Stock faible'
-                            : 'En stock',
-                    foreground: stockColor,
-                    background: medicine.isOutOfStock
-                        ? AppColors.dangerSurface
-                        : medicine.isLowStock
-                            ? AppColors.warningSurface
-                            : AppColors.successSurface,
-                  ),
-                  const Spacer(),
-                  if (canManage)
-                    _QuantityStepper(
-                      quantity: medicine.quantity,
-                      onChanged: (delta) async {
-                        try {
-                          await ref
-                              .read(inventoryRepositoryProvider)
-                              .adjustQuantity(medicine.id, delta);
-                        } catch (error) {
-                          if (!context.mounted) return;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(_messageFor(error))),
-                          );
-                        }
-                      },
-                    )
-                  else
-                    Text(
-                      'Qté ${medicine.quantity}',
-                      style: theme.textTheme.titleSmall,
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-
-    if (!canManage) return card;
-
-    return Dismissible(
-      key: ValueKey(medicine.id),
-      direction: DismissDirection.endToStart,
-      confirmDismiss: (_) async =>
-          await showDialog<bool>(
-            context: context,
-            builder: (dialogContext) => AlertDialog(
-              title: const Text('Supprimer ce médicament ?'),
-              content: Text(
-                '« ${medicine.name} » sera retiré du foyer, ainsi que ses '
-                'rappels associés.',
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, false),
-                  child: const Text('Annuler'),
-                ),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.danger,
-                  ),
-                  onPressed: () => Navigator.pop(dialogContext, true),
-                  child: const Text('Supprimer'),
-                ),
-              ],
-            ),
-          ) ??
-          false,
-      onDismissed: (_) async {
-        try {
-          await ref
-              .read(inventoryRepositoryProvider)
-              .deleteMedicine(medicine.id);
-          onDeleted?.call();
-        } catch (error) {
-          if (!context.mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(_messageFor(error))),
-          );
-        }
-      },
-      background: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.only(right: 20),
-        alignment: Alignment.centerRight,
-        decoration: BoxDecoration(
-          color: AppColors.danger,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: const Icon(Icons.delete_outline, color: Colors.white),
-      ),
-      child: card,
-    );
-  }
-}
-
-class _QuantityStepper extends StatelessWidget {
-  const _QuantityStepper({required this.quantity, required this.onChanged});
-
-  final int quantity;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Container(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            tooltip: 'Retirer une unité',
-            onPressed: quantity > 0 ? () => onChanged(-1) : null,
-            icon: const Icon(Icons.remove, size: 18),
-          ),
-          Text(
-            '$quantity',
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            tooltip: 'Ajouter une unité',
-            onPressed: quantity < 9999 ? () => onChanged(1) : null,
-            icon: const Icon(Icons.add, size: 18),
-          ),
-        ],
-      ),
+      width: 1,
+      height: 40,
+      color: DwaColors.border,
     );
   }
 }
 
-class _FilterPill extends StatelessWidget {
-  const _FilterPill({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
+/// Layout-matched skeleton so the dashboard never shows invented zeros while
+/// the local streams are loading.
+class _DashboardSkeleton extends StatelessWidget {
+  const _DashboardSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      onSelected: (_) => onTap(),
-      labelStyle: theme.textTheme.labelMedium?.copyWith(
-        color: selected
-            ? theme.colorScheme.onPrimaryContainer
-            : theme.colorScheme.onSurfaceVariant,
-        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        DwaSpacing.screen,
+        DwaSpacing.xs,
+        DwaSpacing.screen,
+        96,
       ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Pillbox
-// ---------------------------------------------------------------------------
-
-class _PillboxView extends ConsumerStatefulWidget {
-  const _PillboxView();
-
-  @override
-  ConsumerState<_PillboxView> createState() => _PillboxViewState();
-}
-
-class _PillboxViewState extends ConsumerState<_PillboxView> {
-  int? _memberId;
-  int? _busyOccurrence;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final occurrences = ref.watch(todayOccurrencesProvider);
-    final members = ref.watch(membersProvider);
-    final profile = ref.watch(currentProfileProvider);
-    final canLog = profile?.canLogDoses ?? false;
-
-    return occurrences.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, _) => _ErrorState(
-        message: 'Impossible de charger le pilulier.',
-        detail: _messageFor(error),
-      ),
-      data: (all) {
-        final filtered = _memberId == null
-            ? all
-            : all.where((item) => item.member.id == _memberId).toList();
-        final taken = all.where((item) => item.isTaken).length;
-        final memberList = members.asData?.value ?? const <FamilyMember>[];
-        final perMedicine = <(int, int), List<DoseOccurrence>>{};
-        for (final occurrence in all) {
-          perMedicine
-              .putIfAbsent(
-                (occurrence.member.id, occurrence.medicine.id),
-                () => [],
-              )
-              .add(occurrence);
-        }
-        String detailFor(DoseOccurrence occurrence) {
-          final same = perMedicine[
-              (occurrence.member.id, occurrence.medicine.id)]!;
-          final parts = <String>[];
-          if (same.length > 1) {
-            parts.add('prise ${same.indexOf(occurrence) + 1}/${same.length}');
-          }
-          final progress = occurrence.schedule
-              .treatmentProgress(ref.read(todayProvider));
-          if (progress != null) {
-            parts.add('jour ${progress.day}/${progress.total}');
-          }
-          return parts.join(' • ');
-        }
-        final groups = <IntakeSlot, List<DoseOccurrence>>{};
-        for (final occurrence in filtered) {
-          groups.putIfAbsent(occurrence.schedule.slot, () => []).add(occurrence);
-        }
-        final orderedSlots = [
-          IntakeSlot.matin,
-          IntakeSlot.midi,
-          IntakeSlot.soir,
-          IntakeSlot.autre,
-        ];
-
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text('Pilulier', style: theme.textTheme.headlineSmall),
-                ),
-                IconButton(
-                  tooltip: 'Prises oubliées',
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const _MissedDosesPage(),
-                    ),
-                  ),
-                  icon: const Icon(Icons.history),
-                ),
-                StatusPill(
-                  label: all.isEmpty ? 'Aucune prise' : '$taken/${all.length}',
-                  foreground: theme.colorScheme.onPrimaryContainer,
-                  background: theme.colorScheme.primaryContainer,
-                  icon: Icons.check_circle_outline,
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Cochez les prises au fur et à mesure de la journée.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Progression du jour',
-                            style: theme.textTheme.titleSmall,
-                          ),
-                        ),
-                        Text(
-                          '${all.isEmpty ? 0 : (taken / all.length * 100).round()} %',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            color: theme.colorScheme.primary,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
-                      child: LinearProgressIndicator(
-                        value: all.isEmpty ? 0 : taken / all.length,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (memberList.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    ChoiceChip(
-                      label: const Text('Tous'),
-                      selected: _memberId == null,
-                      onSelected: (_) => setState(() => _memberId = null),
-                    ),
-                    for (final member in memberList)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 8),
-                        child: ChoiceChip(
-                          avatar: CircleAvatar(
-                            radius: 9,
-                            backgroundColor: member.colorValue == null
-                                ? theme.colorScheme.primary
-                                : Color(member.colorValue!),
-                            child: Text(
-                              member.name.characters.first.toUpperCase(),
-                              style: const TextStyle(
-                                fontSize: 9,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                          label: Text(member.name),
-                          selected: _memberId == member.id,
-                          onSelected: (_) =>
-                              setState(() => _memberId = member.id),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-            if (!canLog) ...[
-              const SizedBox(height: 12),
-              const _ReadOnlyBanner(
-                message:
-                    'Votre rôle de lecteur ne permet pas d’enregistrer les '
-                    'prises.',
-              ),
-            ],
-            const SizedBox(height: 12),
-            if (filtered.isEmpty)
-              _EmptyState(
-                icon: Icons.event_available_outlined,
-                title: 'Aucune prise prévue',
-                message: all.isEmpty
-                    ? 'Programmez un rappel depuis l’inventaire ou le bouton '
-                        '« Rappel ».'
-                    : 'Aucune prise pour ce membre aujourd’hui.',
-              )
-            else
-              for (final slot in orderedSlots)
-                if (groups[slot]?.isNotEmpty ?? false) ...[
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12, bottom: 8),
-                    child: Row(
-                      children: [
-                        Icon(_slotIcon(slot), size: 18),
-                        const SizedBox(width: 8),
-                        Text(
-                          _slotLabel(slot),
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Divider(
-                            color: theme.colorScheme.outlineVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  for (final occurrence in groups[slot]!)
-                    _DoseCard(
-                      occurrence: occurrence,
-                      detail: detailFor(occurrence),
-                      enabled: canLog && _busyOccurrence == null,
-                      busy: _busyOccurrence == occurrence.schedule.id,
-                      onToggle: () => _toggleDose(
-                        occurrence,
-                        perMedicine[(
-                          occurrence.member.id,
-                          occurrence.medicine.id,
-                        )]!,
-                      ),
-                    ),
-                ],
-            if (profile?.canManageHousehold ?? false)
-              const _FinishedTreatmentsCard(),
-          ],
-        );
-      },
-    );
-  }
-
-  Future<void> _toggleDose(
-    DoseOccurrence occurrence,
-    List<DoseOccurrence> sameMedicine,
-  ) async {
-    setState(() => _busyOccurrence = occurrence.schedule.id);
-    final repository = ref.read(pillboxRepositoryProvider);
-    try {
-      if (occurrence.isTaken) {
-        final logId = occurrence.log?.id;
-        if (logId != null) await repository.undoDose(logId);
-      } else {
-        await repository.takeDose(
-          scheduleId: occurrence.schedule.id,
-          medicineId: occurrence.medicine.id,
-          date: ref.read(todayProvider),
-          takenAt: ref.read(clockProvider).now(),
-        );
-        final remaining = sameMedicine
-            .where((item) => !item.isTaken && item != occurrence)
-            .toList();
-        final name =
-            '${occurrence.medicine.name} (${occurrence.member.name})';
-        final message = StringBuffer(
-          remaining.isEmpty
-              ? '$name : toutes les prises du jour sont faites.'
-              : '$name : encore ${remaining.length} prise(s) aujourd’hui, '
-                  'prochaine à ${remaining.first.timeLabel}.',
-        );
-        final stock = _lowStockNotice(occurrence.medicine);
-        if (stock != null) message.write('\n$stock');
-        if (mounted) {
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(content: Text(message.toString())));
-        }
-      }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_messageFor(error))),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busyOccurrence = null);
-    }
-  }
-}
-
-class _DoseCard extends StatelessWidget {
-  const _DoseCard({
-    required this.occurrence,
-    required this.detail,
-    required this.enabled,
-    required this.busy,
-    required this.onToggle,
-  });
-
-  final DoseOccurrence occurrence;
-  final String detail;
-  final bool enabled;
-  final bool busy;
-  final VoidCallback onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final taken = occurrence.isTaken;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      color: taken ? const Color(0xFFF2FBF5) : Colors.white,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-        child: Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: taken ? AppColors.successSurface : theme.colorScheme.primaryContainer,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(
-                taken ? Icons.check_rounded : Icons.medication_outlined,
-                color: taken ? AppColors.success : theme.colorScheme.onPrimaryContainer,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    occurrence.medicine.name,
-                    style: theme.textTheme.titleSmall,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    [
-                      occurrence.member.name,
-                      occurrence.timeLabel,
-                      if (detail.isNotEmpty) detail,
-                    ].join(' • '),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            busy
-                ? const Padding(
-                    padding: EdgeInsets.all(12),
-                    child: SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  )
-                : taken
-                    ? TextButton(
-                        onPressed: enabled ? onToggle : null,
-                        child: const Text('Annuler'),
-                      )
-                    : FilledButton(
-                        onPressed: enabled ? onToggle : null,
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(82, 40),
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                        ),
-                        child: const Text('Pris'),
-                      ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Pharmacies
-// ---------------------------------------------------------------------------
-
-class _PharmaciesView extends ConsumerWidget {
-  const _PharmaciesView();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final pharmacies = ref.watch(filteredPharmaciesProvider);
-    final filter = ref.watch(pharmacyFilterProvider);
-    final neighborhoods = ref.watch(neighborhoodsProvider);
-    final today = ref.watch(todayProvider);
-    final isAdmin = ref.watch(isAdminProvider);
-    final marks = ref.watch(guardMarksProvider).asData?.value ?? const [];
-    final activeMarks = {
-      for (final mark in marks)
-        if (mark.isActiveOn(today)) mark.key: mark,
-    };
-
-    return pharmacies.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, _) => _ErrorState(
-        message: 'Impossible de charger les pharmacies.',
-        detail: _messageFor(error),
-      ),
-      // Pharmacies marked "de garde" today come first.
-      data: (unsorted) {
-        final list = [
-          ...unsorted.where((p) => activeMarks.containsKey(pharmacyKey(p))),
-          ...unsorted.where((p) => !activeMarks.containsKey(pharmacyKey(p))),
-        ];
-        return ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Pharmacies de garde',
-                  style: theme.textTheme.headlineSmall,
-                ),
-              ),
-              IconButton(
-                tooltip: 'Importer un fichier JSON',
-                onPressed: () => _importJson(context, ref),
-                icon: const Icon(Icons.upload_file_outlined),
-              ),
-              IconButton(
-                tooltip: 'Exporter en JSON',
-                onPressed: () => _exportJson(context, ref),
-                icon: const Icon(Icons.download_outlined),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Pharmacies réelles issues d’OpenStreetMap (© contributeurs '
-            'OpenStreetMap, licence ODbL). Les gardes changent chaque jour : '
-            'consultez les listes ci-dessous.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 12),
-          _GuardSummaryCard(
-            marks: activeMarks.values.toList(),
-            isAdmin: isAdmin,
-          ),
-          const SizedBox(height: 12),
-          const _OnCallSourcesCard(),
-          const SizedBox(height: 16),
-          TextField(
-            onChanged: (value) =>
-                ref.read(pharmacyFilterProvider.notifier).setQuery(value),
-            decoration: const InputDecoration(
-              hintText: 'Rechercher une pharmacie ou un quartier',
-              prefixIcon: Icon(Icons.search),
-            ),
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String?>(
-            key: const Key('pharmacy-neighborhood'),
-            initialValue: filter.neighborhood,
-            decoration: const InputDecoration(
-              labelText: 'Ville',
-              prefixIcon: Icon(Icons.place_outlined),
-            ),
-            items: [
-              const DropdownMenuItem<String?>(
-                value: null,
-                child: Text('Toutes les villes'),
-              ),
-              for (final neighborhood in neighborhoods)
-                DropdownMenuItem<String?>(
-                  value: neighborhood,
-                  child: Text(neighborhood),
-                ),
-            ],
-            onChanged: (value) => ref
-                .read(pharmacyFilterProvider.notifier)
-                .setNeighborhood(value),
-          ),
-          const SizedBox(height: 16),
-          if (list.isEmpty)
-            const _EmptyState(
-              icon: Icons.local_pharmacy_outlined,
-              title: 'Aucune pharmacie trouvée',
-              message: 'Modifiez la recherche ou choisissez une autre ville.',
-            )
-          else ...[
-            if (list.length > _maxPharmaciesShown)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Text(
-                  '${list.length} pharmacies : les $_maxPharmaciesShown '
-                  'premières sont affichées. Choisissez une ville ou tapez un '
-                  'nom ou un quartier pour affiner.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            for (final pharmacy in list.take(_maxPharmaciesShown)) ...[
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.primaryContainer,
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Icon(
-                              Icons.local_pharmacy_outlined,
-                              color: theme.colorScheme.onPrimaryContainer,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  pharmacy.name,
-                                  style: theme.textTheme.titleSmall,
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '${pharmacy.neighborhood} • ${pharmacy.address}',
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          if (_hasPhone(pharmacy))
-                            StatusPill(
-                              label: pharmacy.phone,
-                              foreground: theme.colorScheme.onSurface,
-                              background:
-                                  theme.colorScheme.surfaceContainerHighest,
-                              icon: Icons.phone_outlined,
-                            ),
-                          if (pharmacy.guardPeriod.isNotEmpty)
-                            StatusPill(
-                              label: pharmacy.guardPeriod,
-                              foreground: AppColors.warning,
-                              background: AppColors.warningSurface,
-                              icon: Icons.nightlight_outlined,
-                            ),
-                          if (activeMarks[pharmacyKey(pharmacy)]
-                              case final mark?)
-                            StatusPill(
-                              label: 'De garde jusqu’au ${_fmtDate(mark.to)}',
-                              foreground: AppColors.success,
-                              background: AppColors.successSurface,
-                              icon: Icons.local_hospital_outlined,
-                            ),
-                          if (pharmacy.isSample)
-                            const StatusPill(
-                              label: 'EXEMPLE',
-                              foreground: AppColors.neutral,
-                              background: AppColors.neutralSurface,
-                              icon: Icons.info_outline,
-                            ),
-                        ],
-                      ),
-                      Wrap(
-                        alignment: WrapAlignment.end,
-                        children: [
-                          if (isAdmin)
-                            TextButton.icon(
-                              onPressed: () => _editGuard(
-                                context,
-                                ref,
-                                pharmacy,
-                                marks,
-                                activeMarks.containsKey(pharmacyKey(pharmacy)),
-                              ),
-                              icon: const Icon(
-                                Icons.local_hospital_outlined,
-                                size: 18,
-                              ),
-                              label: Text(
-                                activeMarks.containsKey(pharmacyKey(pharmacy))
-                                    ? 'Retirer la garde'
-                                    : 'De garde',
-                              ),
-                            ),
-                          if (_hasPhone(pharmacy) && !pharmacy.isSample)
-                            TextButton.icon(
-                              onPressed: () => _openExternal(
-                                context,
-                                _telUri(pharmacy.phone),
-                              ),
-                              icon: const Icon(Icons.call_outlined, size: 18),
-                              label: const Text('Appeler'),
-                            ),
-                          TextButton.icon(
-                            onPressed: () => _openExternal(
-                              context,
-                              _osmSearchUri(pharmacy),
-                            ),
-                            icon: const Icon(Icons.map_outlined, size: 18),
-                            label: const Text('Voir sur la carte'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-            ],
-          ],
-        ],
-        );
-      },
-    );
-  }
-
-  Future<void> _editGuard(
-    BuildContext context,
-    WidgetRef ref,
-    Pharmacy pharmacy,
-    List<GuardMark> marks,
-    bool active,
-  ) async {
-    final today = ref.read(todayProvider);
-    DateTime? from;
-    DateTime? to;
-    if (!active) {
-      final choice = await showModalBottomSheet<String>(
-        context: context,
-        builder: (sheetContext) => SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                title: Text('${pharmacy.name} est de garde…'),
-                subtitle: Text(pharmacy.neighborhood),
-              ),
-              for (final (value, label) in const [
-                ('today', 'Aujourd’hui'),
-                ('night', 'Cette nuit (jusqu’à demain)'),
-                ('week', 'Pendant 7 jours'),
-                ('custom', 'Choisir les dates…'),
-              ])
-                ListTile(
-                  title: Text(label),
-                  onTap: () => Navigator.pop(sheetContext, value),
-                ),
-            ],
-          ),
-        ),
-      );
-      if (choice == null || !context.mounted) return;
-      DateTime plus(int days) =>
-          DateTime(today.year, today.month, today.day + days);
-      switch (choice) {
-        case 'today':
-          (from, to) = (today, today);
-        case 'night':
-          (from, to) = (today, plus(1));
-        case 'week':
-          (from, to) = (today, plus(6));
-        default:
-          final range = await showDateRangePicker(
-            context: context,
-            firstDate: today,
-            lastDate: plus(60),
-          );
-          if (range == null) return;
-          (from, to) = (range.start, range.end);
-      }
-    }
-    try {
-      await saveGuardMarks(
-        ref,
-        updateGuardMarks(marks, pharmacy, today: today, from: from, to: to),
-      );
-    } catch (error) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_messageFor(error))),
-      );
-    }
-  }
-
-  Future<void> _importJson(BuildContext context, WidgetRef ref) async {
-    final controller = TextEditingController();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Importer des pharmacies'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Collez un JSON au format DwaBox. Les entrées importées '
-              'remplacent l’annuaire actuel. N’utilisez jamais de données '
-              'réelles non vérifiées.',
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: controller,
-              maxLines: 8,
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-              decoration: const InputDecoration(
-                hintText: '{"pharmacies": [...]}',
-                alignLabelWithHint: true,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Importer'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !context.mounted) {
-      controller.dispose();
-      return;
-    }
-    try {
-      final count = await ref
-          .read(pharmacyRepositoryProvider)
-          .importFromJson(controller.text);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$count pharmacie(s) importée(s).')),
-        );
-      }
-    } catch (error) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Import impossible : $error')),
-        );
-      }
-    } finally {
-      controller.dispose();
-    }
-  }
-
-  Future<void> _exportJson(BuildContext context, WidgetRef ref) async {
-    final json = await ref.read(pharmacyRepositoryProvider).exportJson();
-    if (!context.mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Export JSON'),
-        content: SizedBox(
-          width: 480,
-          child: SingleChildScrollView(
-            child: SelectableText(
-              json,
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Fermer'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Settings
-// ---------------------------------------------------------------------------
-
-class _SettingsPage extends ConsumerStatefulWidget {
-  const _SettingsPage();
-
-  @override
-  ConsumerState<_SettingsPage> createState() => _SettingsPageState();
-}
-
-class _SettingsPageState extends ConsumerState<_SettingsPage> {
-  var _busy = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final settings = ref.watch(appSettingsProvider);
-    final profile = ref.watch(currentProfileProvider);
-    final firebaseAvailable = ref.watch(firebaseBootstrapProvider).available;
-    final isAdmin = profile?.canManageHousehold ?? false;
-    final members = ref.watch(householdMembersProvider).asData?.value ??
-        const <HouseholdMember>[];
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('Paramètres')),
-      body: settings.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => _ErrorState(
-          message: 'Impossible de charger les paramètres.',
-          detail: _messageFor(error),
-        ),
-        data: (value) {
-          final days = {7, 14, 30, 60, 90, value.expirySoonDays}.toList()
-            ..sort();
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-            children: [
-              if (profile != null)
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 26,
-                          backgroundColor: theme.colorScheme.primaryContainer,
-                          child: Text(
-                            _initials(profile.displayName),
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: theme.colorScheme.onPrimaryContainer,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                profile.displayName,
-                                style: theme.textTheme.titleMedium,
-                              ),
-                              Text(
-                                profile.email,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              _RoleBadge(role: profile.role),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              if (profile != null && isAdmin && firebaseAvailable) ...[
-                const SizedBox(height: 16),
-                Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.group_outlined),
-                    title: const Text('Gestion des utilisateurs'),
-                    subtitle: Text(
-                      '${members.length} compte(s) • code ${profile.joinCode}',
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const _UsersPage(),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 20),
-              _SectionTitle('Péremption'),
-              const SizedBox(height: 8),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: DropdownButtonFormField<int>(
-                    initialValue: value.expirySoonDays,
-                    decoration: InputDecoration(
-                      labelText: 'Alerte avant expiration',
-                      helperText: isAdmin
-                          ? 'Les médicaments concernés passent en orange.'
-                          : 'Seul l’administrateur peut modifier ce réglage.',
-                      prefixIcon: const Icon(Icons.event_busy_outlined),
-                    ),
-                    items: [
-                      for (final option in days)
-                        DropdownMenuItem<int>(
-                          value: option,
-                          child: Text(_expiryLabel(option)),
-                        ),
-                    ],
-                    onChanged: isAdmin
-                        ? (option) {
-                            if (option == null) return;
-                            _save(
-                              value.copyWith(expirySoonDays: option),
-                            );
-                          }
-                        : null,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              _SectionTitle('Synchronisation'),
-              const SizedBox(height: 8),
-              Card(
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: Icon(
-                        !firebaseAvailable
-                            ? Icons.cloud_off_outlined
-                            : Icons.cloud_done_outlined,
-                        color: !firebaseAvailable
-                            ? AppColors.neutral
-                            : AppColors.success,
-                      ),
-                      title: Text(
-                        !firebaseAvailable
-                            ? 'Mode local'
-                            : 'Foyer synchronisé',
-                      ),
-                      subtitle: Text(
-                        !firebaseAvailable
-                            ? localDataNotice
-                            : 'Vos données sont miroir dans Cloud Firestore '
-                                'pour le foyer « ${profile?.householdName ?? ''} ». '
-                                'Elles restent disponibles hors ligne.',
-                      ),
-                    ),
-                    if (firebaseAvailable) ...[
-                      const Divider(height: 1),
-                      Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'Dernière synchronisation manuelle',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                            FilledButton.tonalIcon(
-                              onPressed: _busy ? null : _syncNow,
-                              icon: const Icon(Icons.sync, size: 18),
-                              label: const Text('Synchroniser'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-              _SectionTitle('Avertissement médical'),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppColors.warningSurface,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: AppColors.warning.withValues(alpha: 0.25),
-                  ),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(Icons.warning_amber, color: AppColors.warning),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        medicalDisclaimer,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: const Color(0xFF7C4A03),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              Card(
-                child: const ListTile(
-                  leading: Icon(Icons.local_pharmacy_outlined),
-                  title: Text('Pharmacies de garde'),
-                  subtitle: Text(
-                    'Annuaire issu d’OpenStreetMap. Les gardes du jour se '
-                    'vérifient sur les listes externes ou par téléphone.',
-                  ),
-                ),
-              ),
-              if (firebaseAvailable) ...[
-                const SizedBox(height: 24),
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : _signOut,
-                  icon: const Icon(Icons.logout),
-                  label: const Text('Se déconnecter'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.danger,
-                    side: const BorderSide(color: AppColors.danger),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 12),
-              Center(
-                child: Text(
-                  'DwaBox 1.0 • Données locales et synchronisation Firestore',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  Future<void> _save(AppSettings updated) async {
-    setState(() => _busy = true);
-    try {
-      await ref.read(settingsRepositoryProvider).save(updated);
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_messageFor(error))),
-      );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _syncNow() async {
-    setState(() => _busy = true);
-    try {
-      final cloud = ref.read(cloudSyncProvider);
-      if (cloud == null) {
-        throw const SyncFailure('Synchronisation indisponible hors connexion.');
-      }
-      await cloud.pullAll();
-      if (cloud.canManage) await cloud.pushAll();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Foyer synchronisé.')),
-      );
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_messageFor(error))),
-      );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _signOut() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Se déconnecter ?'),
-        content: const Text(
-          'Vos données locales restent sur cet appareil. Vous pourrez vous '
-          'reconnecter à tout moment.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Se déconnecter'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-
-    setState(() => _busy = true);
-    try {
-      await ref.read(authRepositoryProvider)?.signOut();
-      ref.invalidate(authStateProvider);
-      if (!mounted) return;
-      Navigator.of(context).pop();
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-}
-
-class _MemberTile extends StatelessWidget {
-  const _MemberTile({
-    required this.member,
-    required this.isSelf,
-    required this.enabled,
-    required this.onRoleChanged,
-  });
-
-  final HouseholdMember member;
-  final bool isSelf;
-  final bool enabled;
-  final ValueChanged<UserRole> onRoleChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return ListTile(
-      leading: CircleAvatar(
-        backgroundColor: theme.colorScheme.primaryContainer,
-        child: Text(
-          _initials(member.displayName),
-          style: theme.textTheme.labelLarge?.copyWith(
-            color: theme.colorScheme.onPrimaryContainer,
-          ),
-        ),
-      ),
-      title: Text(
-        isSelf ? '${member.displayName} (vous)' : member.displayName,
-      ),
-      subtitle: Text(
-        member.email.isEmpty ? member.role.labelFr : member.email,
-      ),
-      trailing: PopupMenuButton<UserRole>(
-        enabled: enabled,
-        tooltip: 'Modifier les droits',
-        initialValue: member.role,
-        onSelected: onRoleChanged,
-        itemBuilder: (context) => [
-          for (final role in UserRole.values)
-            PopupMenuItem<UserRole>(
-              value: role,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(role.labelFr),
-                  Text(
-                    role.descriptionFr,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-        child: StatusPill(
-          label: member.role.labelFr,
-          foreground: theme.colorScheme.onPrimaryContainer,
-          background: theme.colorScheme.primaryContainer,
-          icon: Icons.verified_user_outlined,
-        ),
-      ),
+      children: const [
+        DwaSkeletonBlock(width: 160, height: 10),
+        SizedBox(height: 10),
+        DwaSkeletonBlock(width: 220, height: 26),
+        SizedBox(height: DwaSpacing.lg),
+        DwaSkeletonBlock(height: 168, radius: DwaRadius.lg),
+        SizedBox(height: DwaSpacing.xl),
+        DwaSkeletonBlock(height: 172, radius: DwaRadius.lg),
+        SizedBox(height: DwaSpacing.xl),
+        DwaSkeletonBlock(width: 100, height: 18),
+        SizedBox(height: 10),
+        DwaSkeletonBlock(height: 72, radius: DwaRadius.lg),
+      ],
     );
   }
 }
@@ -2887,32 +1317,17 @@ class _RoleBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (foreground, background) = switch (role) {
-      UserRole.admin => (AppColors.success, AppColors.successSurface),
-      UserRole.member => (const Color(0xFF0E7490), const Color(0xFFCFFAFE)),
-      UserRole.viewer => (AppColors.neutral, AppColors.neutralSurface),
+    // A role is identity, not health status: keep it neutral and let the label
+    // do the talking.
+    final tone = switch (role) {
+      UserRole.admin => DwaStatusTone.primary,
+      UserRole.member => DwaStatusTone.neutral,
+      UserRole.viewer => DwaStatusTone.neutral,
     };
-    return StatusPill(
+    return DwaStatus(
       label: role.labelFr,
-      foreground: foreground,
-      background: background,
+      tone: tone,
       icon: Icons.verified_user_outlined,
-    );
-  }
-}
-
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.label);
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      label,
-      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
     );
   }
 }
@@ -2963,69 +1378,10 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primaryContainer,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Icon(
-                icon,
-                size: 30,
-                color: theme.colorScheme.onPrimaryContainer,
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(title, style: theme.textTheme.titleMedium),
-            const SizedBox(height: 6),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ErrorState extends StatelessWidget {
-  const _ErrorState({required this.message, required this.detail});
-
-  final String message;
-  final String detail;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.error_outline, size: 40, color: AppColors.danger),
-            const SizedBox(height: 12),
-            Text(message, style: theme.textTheme.titleMedium),
-            const SizedBox(height: 6),
-            Text(
-              detail,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall,
-            ),
-          ],
-        ),
-      ),
+    return DwaEmptyState(
+      icon: icon,
+      title: title,
+      message: message,
     );
   }
 }
@@ -3041,7 +1397,13 @@ const _maxPharmaciesShown = 60;
 // Shared helpers
 // ---------------------------------------------------------------------------
 
-({String label, Color color, Color surface, IconData icon}) _visualFor(
+({
+  String label,
+  Color color,
+  Color surface,
+  IconData icon,
+  DwaStatusTone tone,
+}) _visualFor(
   ExpiryStatus status,
 ) {
   return switch (status) {
@@ -3050,24 +1412,28 @@ const _maxPharmaciesShown = 60;
         color: AppColors.success,
         surface: AppColors.successSurface,
         icon: Icons.check_circle_outline,
+        tone: DwaStatusTone.success,
       ),
     ExpiryStatus.expiringSoon => (
         label: 'Bientôt',
         color: AppColors.warning,
         surface: AppColors.warningSurface,
         icon: Icons.warning_amber,
+        tone: DwaStatusTone.warning,
       ),
     ExpiryStatus.expired => (
         label: 'Périmé',
         color: AppColors.danger,
         surface: AppColors.dangerSurface,
         icon: Icons.error_outline,
+        tone: DwaStatusTone.danger,
       ),
     ExpiryStatus.noExpiry => (
         label: 'Sans date',
         color: AppColors.neutral,
         surface: AppColors.neutralSurface,
         icon: Icons.calendar_today_outlined,
+        tone: DwaStatusTone.neutral,
       ),
   };
 }
@@ -3104,6 +1470,13 @@ String _todayLabel(DateTime date) {
     'décembre',
   ];
   return '${days[date.weekday - 1]} ${date.day} ${months[date.month - 1]}';
+}
+
+/// Copies a household invitation code and confirms it with a snackbar.
+void _copyHouseholdCode(BuildContext context, String code) {
+  if (code.isEmpty) return;
+  Clipboard.setData(ClipboardData(text: code));
+  showDwaSnack(context, 'Code du foyer copié.');
 }
 
 String _initials(String name) {
