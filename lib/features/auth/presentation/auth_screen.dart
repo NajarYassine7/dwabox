@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/legal.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/dwa_tokens.dart';
+import '../../../ui/components/dwa_components.dart';
 import '../domain/auth_models.dart';
 
 enum _AuthMode { signIn, signUp }
@@ -83,60 +85,37 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   }
 
   Future<void> _resetPassword() async {
-    final email = _emailController.text.trim();
-    final controller = TextEditingController(text: email);
-    final sent = await showDialog<bool>(
+    final email = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Mot de passe oublié'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Indiquez l’adresse e-mail de votre compte : nous vous '
-              'enverrons un lien de réinitialisation.',
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: controller,
-              keyboardType: TextInputType.emailAddress,
-              autofillHints: const [AutofillHints.email],
-              decoration: const InputDecoration(
-                labelText: 'Adresse e-mail',
-                prefixIcon: Icon(Icons.mail_outline),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Envoyer'),
-          ),
-        ],
+      builder: (_) => _ResetPasswordDialog(
+        initialEmail: _emailController.text.trim(),
       ),
     );
-    if (sent != true || !mounted) return;
+    if (email == null || !mounted) return;
 
     final repository = ref.read(authRepositoryProvider);
-    if (repository == null) return;
+    if (repository == null) {
+      showDwaSnack(
+        context,
+        'La connexion Firebase n’est pas disponible sur cette plateforme.',
+      );
+      return;
+    }
     try {
-      await repository.sendPasswordReset(controller.text);
+      await repository.sendPasswordReset(email);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('E-mail de réinitialisation envoyé. Vérifiez votre boîte.'),
-        ),
+      showDwaSnack(
+        context,
+        'E-mail de réinitialisation envoyé. Vérifiez votre boîte.',
       );
     } on AuthFailure catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
+      showDwaSnack(context, error.message);
+    } catch (_) {
+      if (!mounted) return;
+      showDwaSnack(
+        context,
+        'Une erreur inattendue est survenue. Réessayez dans un instant.',
       );
     }
   }
@@ -154,35 +133,37 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     final isSignUp = _mode == _AuthMode.signUp;
 
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFFE6F5F1), Color(0xFFF6F9F8)],
-            stops: [0, 0.45],
+      backgroundColor: DwaColors.canvas,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            DwaSpacing.screen,
+            DwaSpacing.xxl,
+            DwaSpacing.screen,
+            DwaSpacing.xxl,
           ),
-        ),
-        child: SafeArea(
           child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 460),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: AutofillGroup(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _AuthHeader(isSignUp: isSignUp),
-                    const SizedBox(height: 24),
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Form(
-                          key: _formKey,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              SegmentedButton<_AuthMode>(
+                    const SizedBox(height: DwaSpacing.xl),
+                    DwaCard(
+                      padding: const EdgeInsets.all(DwaSpacing.lg),
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // The two-segment control keeps its intrinsic
+                            // proportions; at very large text sizes it scales
+                            // down instead of overflowing narrow phones.
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: SegmentedButton<_AuthMode>(
                                 segments: const [
                                   ButtonSegment(
                                     value: _AuthMode.signIn,
@@ -200,123 +181,136 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                 onSelectionChanged: (selection) =>
                                     _switchMode(selection.first),
                               ),
-                              const SizedBox(height: 20),
-                              if (isSignUp) ...[
+                            ),
+                            const SizedBox(height: DwaSpacing.lg),
+                            if (isSignUp) ...[
+                              TextFormField(
+                                controller: _nameController,
+                                textInputAction: TextInputAction.next,
+                                textCapitalization: TextCapitalization.words,
+                                autofillHints: const [AutofillHints.name],
+                                decoration: const InputDecoration(
+                                  labelText: 'Nom affiché',
+                                  prefixIcon: Icon(Icons.badge_outlined),
+                                ),
+                                validator: (value) {
+                                  if (!isSignUp) return null;
+                                  if ((value ?? '').trim().isEmpty) {
+                                    return 'Indiquez votre nom.';
+                                  }
+                                  return null;
+                                },
+                              ),
+                              const SizedBox(height: DwaSpacing.sm),
+                            ],
+                            TextFormField(
+                              controller: _emailController,
+                              keyboardType: TextInputType.emailAddress,
+                              textInputAction: TextInputAction.next,
+                              autocorrect: false,
+                              autofillHints: const [AutofillHints.email],
+                              decoration: const InputDecoration(
+                                labelText: 'Adresse e-mail',
+                                prefixIcon: Icon(Icons.mail_outline),
+                              ),
+                              validator: (value) {
+                                final email = (value ?? '').trim();
+                                if (email.isEmpty) {
+                                  return 'Indiquez votre adresse e-mail.';
+                                }
+                                if (!email.contains('@') ||
+                                    !email.contains('.')) {
+                                  return 'Adresse e-mail invalide.';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: DwaSpacing.sm),
+                            TextFormField(
+                              controller: _passwordController,
+                              obscureText: _obscurePassword,
+                              enableSuggestions: false,
+                              autocorrect: false,
+                              textInputAction: TextInputAction.done,
+                              autofillHints: isSignUp
+                                  ? const [AutofillHints.newPassword]
+                                  : const [AutofillHints.password],
+                              onFieldSubmitted: (_) => _submit(),
+                              decoration: InputDecoration(
+                                labelText: 'Mot de passe',
+                                prefixIcon: const Icon(Icons.lock_outline),
+                                suffixIcon: IconButton(
+                                  tooltip: _obscurePassword
+                                      ? 'Afficher le mot de passe'
+                                      : 'Masquer le mot de passe',
+                                  onPressed: () => setState(
+                                    () => _obscurePassword = !_obscurePassword,
+                                  ),
+                                  icon: Icon(
+                                    _obscurePassword
+                                        ? Icons.visibility_outlined
+                                        : Icons.visibility_off_outlined,
+                                  ),
+                                ),
+                              ),
+                              validator: (value) {
+                                final password = value ?? '';
+                                if (password.isEmpty) {
+                                  return 'Indiquez un mot de passe.';
+                                }
+                                if (isSignUp && password.length < 6) {
+                                  return 'Au moins 6 caractères.';
+                                }
+                                return null;
+                              },
+                            ),
+                            if (isSignUp) ...[
+                              const SizedBox(height: DwaSpacing.xs),
+                              SwitchListTile.adaptive(
+                                contentPadding: EdgeInsets.zero,
+                                secondary: const Icon(
+                                  Icons.group_add_outlined,
+                                ),
+                                value: _joinExisting,
+                                onChanged: (value) =>
+                                    setState(() => _joinExisting = value),
+                                title: const Text('Rejoindre un foyer existant'),
+                                subtitle: const Text(
+                                  'Demandez le code à 6 caractères au '
+                                  'responsable du foyer.',
+                                ),
+                              ),
+                              if (_joinExisting)
                                 TextFormField(
-                                  controller: _nameController,
-                                  textInputAction: TextInputAction.next,
-                                  textCapitalization: TextCapitalization.words,
-                                  autofillHints: const [AutofillHints.name],
+                                  controller: _joinCodeController,
+                                  textCapitalization:
+                                      TextCapitalization.characters,
+                                  textInputAction: TextInputAction.done,
+                                  autocorrect: false,
+                                  onFieldSubmitted: (_) => _submit(),
                                   decoration: const InputDecoration(
-                                    labelText: 'Nom affiché',
-                                    prefixIcon: Icon(Icons.badge_outlined),
+                                    labelText: 'Code du foyer',
+                                    prefixIcon: Icon(Icons.vpn_key_outlined),
                                   ),
                                   validator: (value) {
-                                    if (!isSignUp) return null;
-                                    if ((value ?? '').trim().isEmpty) {
-                                      return 'Indiquez votre nom.';
+                                    if (!_joinExisting) return null;
+                                    if ((value ?? '').trim().length < 4) {
+                                      return 'Saisissez le code du foyer.';
                                     }
                                     return null;
                                   },
                                 ),
-                                const SizedBox(height: 12),
-                              ],
-                              TextFormField(
-                                controller: _emailController,
-                                keyboardType: TextInputType.emailAddress,
-                                textInputAction: TextInputAction.next,
-                                autofillHints: const [AutofillHints.email],
-                                decoration: const InputDecoration(
-                                  labelText: 'Adresse e-mail',
-                                  prefixIcon: Icon(Icons.mail_outline),
-                                ),
-                                validator: (value) {
-                                  final email = (value ?? '').trim();
-                                  if (email.isEmpty) {
-                                    return 'Indiquez votre adresse e-mail.';
-                                  }
-                                  if (!email.contains('@') ||
-                                      !email.contains('.')) {
-                                    return 'Adresse e-mail invalide.';
-                                  }
-                                  return null;
-                                },
-                              ),
-                              const SizedBox(height: 12),
-                              TextFormField(
-                                controller: _passwordController,
-                                obscureText: _obscurePassword,
-                                textInputAction: TextInputAction.done,
-                                autofillHints: isSignUp
-                                    ? const [AutofillHints.newPassword]
-                                    : const [AutofillHints.password],
-                                onFieldSubmitted: (_) => _submit(),
-                                decoration: InputDecoration(
-                                  labelText: 'Mot de passe',
-                                  prefixIcon: const Icon(Icons.lock_outline),
-                                  suffixIcon: IconButton(
-                                    tooltip: _obscurePassword
-                                        ? 'Afficher le mot de passe'
-                                        : 'Masquer le mot de passe',
-                                    onPressed: () => setState(
-                                      () => _obscurePassword = !_obscurePassword,
-                                    ),
-                                    icon: Icon(
-                                      _obscurePassword
-                                          ? Icons.visibility_outlined
-                                          : Icons.visibility_off_outlined,
-                                    ),
-                                  ),
-                                ),
-                                validator: (value) {
-                                  final password = value ?? '';
-                                  if (password.isEmpty) {
-                                    return 'Indiquez un mot de passe.';
-                                  }
-                                  if (isSignUp && password.length < 6) {
-                                    return 'Au moins 6 caractères.';
-                                  }
-                                  return null;
-                                },
-                              ),
-                              if (isSignUp) ...[
-                                const SizedBox(height: 12),
-                                SwitchListTile.adaptive(
-                                  contentPadding: EdgeInsets.zero,
-                                  value: _joinExisting,
-                                  onChanged: (value) =>
-                                      setState(() => _joinExisting = value),
-                                  title: const Text('Rejoindre un foyer existant'),
-                                  subtitle: const Text(
-                                    'Demandez le code à 6 caractères au '
-                                    'responsable du foyer.',
-                                  ),
-                                ),
-                                if (_joinExisting)
-                                  TextFormField(
-                                    controller: _joinCodeController,
-                                    textCapitalization:
-                                        TextCapitalization.characters,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Code du foyer',
-                                      prefixIcon: Icon(Icons.group_add_outlined),
-                                    ),
-                                    validator: (value) {
-                                      if (!_joinExisting) return null;
-                                      if ((value ?? '').trim().length < 4) {
-                                        return 'Saisissez le code du foyer.';
-                                      }
-                                      return null;
-                                    },
-                                  ),
-                              ],
-                              if (_error != null) ...[
-                                const SizedBox(height: 16),
-                                Container(
-                                  padding: const EdgeInsets.all(12),
+                            ],
+                            if (_error != null) ...[
+                              const SizedBox(height: DwaSpacing.md),
+                              Semantics(
+                                liveRegion: true,
+                                child: Container(
+                                  padding: const EdgeInsets.all(DwaSpacing.sm),
                                   decoration: BoxDecoration(
                                     color: AppColors.dangerSurface,
-                                    borderRadius: BorderRadius.circular(12),
+                                    borderRadius:
+                                        BorderRadius.circular(DwaRadius.md),
                                   ),
                                   child: Row(
                                     crossAxisAlignment:
@@ -327,7 +321,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                         size: 18,
                                         color: AppColors.danger,
                                       ),
-                                      const SizedBox(width: 8),
+                                      const SizedBox(width: DwaSpacing.xs),
                                       Expanded(
                                         child: Text(
                                           _error!,
@@ -340,68 +334,62 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                     ],
                                   ),
                                 ),
-                              ],
-                              const SizedBox(height: 20),
-                              FilledButton(
-                                onPressed: _loading ? null : _submit,
-                                child: Padding(
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 6),
-                                  child: _loading
-                                      ? const SizedBox(
-                                          width: 20,
-                                          height: 20,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            color: Colors.white,
-                                          ),
-                                        )
-                                      : Text(
-                                          isSignUp
-                                              ? 'Créer mon compte'
-                                              : 'Se connecter',
-                                        ),
-                                ),
                               ),
-                              if (!isSignUp) ...[
-                                const SizedBox(height: 4),
-                                TextButton(
-                                  onPressed: _loading ? null : _resetPassword,
-                                  child: const Text('Mot de passe oublié ?'),
-                                ),
-                              ],
                             ],
-                          ),
+                            const SizedBox(height: DwaSpacing.lg),
+                            FilledButton(
+                              onPressed: _loading ? null : _submit,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 4),
+                                child: _loading
+                                    ? const SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: DwaColors.onPrimary,
+                                        ),
+                                      )
+                                    : Text(
+                                        isSignUp
+                                            ? 'Créer mon compte'
+                                            : 'Se connecter',
+                                      ),
+                              ),
+                            ),
+                            if (!isSignUp) ...[
+                              const SizedBox(height: DwaSpacing.xxs),
+                              TextButton(
+                                onPressed: _loading ? null : _resetPassword,
+                                child: const Text('Mot de passe oublié ?'),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.7),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: Theme.of(context).colorScheme.outlineVariant,
+                    const SizedBox(height: DwaSpacing.md),
+                    const _AuthDisclaimer(),
+                    const SizedBox(height: DwaSpacing.sm),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.lock_outline,
+                          size: 14,
+                          color: DwaColors.inkFaint,
                         ),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Icon(
-                            Icons.warning_amber,
-                            size: 20,
-                            color: AppColors.warning,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              medicalDisclaimer,
-                              style: theme.textTheme.bodySmall,
+                        const SizedBox(width: DwaSpacing.xxs),
+                        Flexible(
+                          child: Text(
+                            'Connexion sécurisée par Firebase',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: DwaColors.inkFaint,
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -424,33 +412,14 @@ class _AuthHeader extends StatelessWidget {
     final theme = Theme.of(context);
     return Column(
       children: [
-        Container(
-          width: 72,
-          height: 72,
-          decoration: BoxDecoration(
-            color: theme.colorScheme.primary,
-            borderRadius: BorderRadius.circular(22),
-            boxShadow: [
-              BoxShadow(
-                color: theme.colorScheme.primary.withValues(alpha: 0.25),
-                blurRadius: 18,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: const Icon(
-            Icons.medical_services_outlined,
-            color: Colors.white,
-            size: 36,
-          ),
-        ),
-        const SizedBox(height: 16),
+        const DwaBrandMark(size: 64, radius: 20),
+        const SizedBox(height: DwaSpacing.md),
         Text(
           isSignUp ? 'Créer votre foyer' : 'Bon retour sur DwaBox',
           textAlign: TextAlign.center,
           style: theme.textTheme.headlineSmall,
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: DwaSpacing.xxs),
         Text(
           isSignUp
               ? 'Un compte pour partager l’armoire et le pilulier de la '
@@ -458,8 +427,130 @@ class _AuthHeader extends StatelessWidget {
               : 'Connectez-vous pour retrouver votre armoire familiale.',
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+            color: DwaColors.inkMuted,
           ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AuthDisclaimer extends StatelessWidget {
+  const _AuthDisclaimer();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(DwaSpacing.sm),
+      decoration: BoxDecoration(
+        color: AppColors.warningSurface,
+        borderRadius: BorderRadius.circular(DwaRadius.lg),
+        border: Border.all(color: AppColors.warning.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.warning_amber,
+            size: 20,
+            color: AppColors.warning,
+          ),
+          const SizedBox(width: DwaSpacing.xs),
+          Expanded(
+            child: Text(
+              medicalDisclaimer,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: const Color(0xFF7C4A03),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Small form that validates the recovery address before closing, so an empty
+/// or malformed e-mail never reaches the authentication repository.
+class _ResetPasswordDialog extends StatefulWidget {
+  const _ResetPasswordDialog({required this.initialEmail});
+
+  final String initialEmail;
+
+  @override
+  State<_ResetPasswordDialog> createState() => _ResetPasswordDialogState();
+}
+
+class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialEmail);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _send() {
+    if (!_formKey.currentState!.validate()) return;
+    Navigator.pop(context, _controller.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      scrollable: true,
+      title: const Text('Mot de passe oublié'),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Indiquez l’adresse e-mail de votre compte : nous vous '
+              'enverrons un lien de réinitialisation.',
+            ),
+            const SizedBox(height: DwaSpacing.md),
+            TextFormField(
+              controller: _controller,
+              autofocus: true,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.done,
+              autocorrect: false,
+              autofillHints: const [AutofillHints.email],
+              onFieldSubmitted: (_) => _send(),
+              decoration: const InputDecoration(
+                labelText: 'Adresse e-mail',
+                prefixIcon: Icon(Icons.mail_outline),
+              ),
+              validator: (value) {
+                final email = (value ?? '').trim();
+                if (email.isEmpty) return 'Indiquez votre adresse e-mail.';
+                if (!email.contains('@') || !email.contains('.')) {
+                  return 'Adresse e-mail invalide.';
+                }
+                return null;
+              },
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Annuler'),
+        ),
+        FilledButton(
+          onPressed: _send,
+          child: const Text('Envoyer'),
         ),
       ],
     );

@@ -13,7 +13,7 @@ abstract interface class PillboxRepository {
   /// Most recent intake logs first, used by the history view.
   Stream<List<IntakeLog>> watchRecentLogs({int limit = 100});
 
-  Future<int> addMember(String name, {int? colorValue});
+  Future<int> addMember(String name, {int? colorValue, String? accountUid});
 
   Future<void> updateMember(int id, {required String name, int? colorValue});
 
@@ -26,6 +26,7 @@ abstract interface class PillboxRepository {
     required int timeMinutes,
     required int daysOfWeek,
     String? doseLabel,
+    DateTime? endDate,
   });
 
   Future<void> updateSchedule(IntakeSchedule schedule);
@@ -44,4 +45,26 @@ abstract interface class PillboxRepository {
 
   /// Deletes the log and restores the quantity that was decremented.
   Future<void> undoDose(int logId);
+
+  Stream<List<Appointment>> watchAppointments();
+
+  Future<int> addAppointment({
+    required int memberId,
+    required String title,
+    required DateTime scheduledAt,
+    String? location,
+    String? notes,
+  });
+
+  /// Updates an existing appointment in place, keeping its identity.
+  Future<void> updateAppointment({
+    required int id,
+    required int memberId,
+    required String title,
+    required DateTime scheduledAt,
+    String? location,
+    String? notes,
+  });
+
+  Future<void> deleteAppointment(int id);
 }

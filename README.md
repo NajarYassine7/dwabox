@@ -22,12 +22,39 @@ pilulier entre les membres d'un même foyer, avec des rôles.
   configurable, pastilles de statut en français.
 - **Pilulier** : membres de la famille, prises du jour, validation d'une prise
   avec décrément du stock dans une transaction, annulation avec restauration.
-- **Pharmacies de garde** : annuaire local, recherche par quartier, données
-  d'exemple marquées **EXEMPLE**, import JSON.
+- **Pharmacies** : 3 384 pharmacies réelles de 14 villes marocaines issues
+  d'**OpenStreetMap** (© contributeurs OpenStreetMap, licence ODbL), filtre par
+  ville, recherche par nom ou quartier, bouton « Voir sur la carte » (position
+  GPS) et « Appeler » quand le numéro est connu, import / export JSON. Aucune
+  source officielle ouverte ne publie les gardes du jour au Maroc : l'onglet
+  renvoie vers des listes externes (med.ma, Telecontact) à confirmer par
+  téléphone.
+- **Photo** du médicament (appareil photo ou galerie). Une copie compressée
+  (~100 Ko) est partagée avec le foyer via Firestore
+  (`medicines/{id}__photo`), sans Firebase Storage (payant).
+- **Gardes du jour** : l'administrateur vérifie la garde puis touche « De
+  garde » sur la pharmacie (aujourd'hui, cette nuit, 7 jours ou dates au
+  choix). Tout le foyer voit le badge et la pharmacie passe en tête de liste.
 - **Synchronisation** : miroir du cache SQLite vers Cloud Firestore, reprise
   hors ligne et fusion additive au retour du réseau.
 - **Tableau de bord** Material 3 : statistiques du foyer, progression des prises
   du jour et médicaments à surveiller.
+- **Traitements** : nombre de prises par jour (1 à 6, horaires réglables),
+  durée du traitement facultative, rappel « prise 2/3 » et « jour 3/7 », message
+  des prises restantes après chaque validation, suppression proposée quand le
+  traitement est terminé. Les cases du pilulier repartent à zéro chaque jour,
+  même si l'application reste ouverte après minuit.
+- **Prises oubliées** : historique des 14 derniers jours (non prise ou
+  partielle), bouton « Historique » du pilulier.
+- **Alertes** : à l'ouverture (une fois par jour) et sur l'accueil, chaque
+  alerte nomme le médicament : périmé, expire bientôt, stock faible ou épuisé.
+- **Catégories** : choix dans la liste ou « Autre » pour en créer une, qui
+  devient une option pour les médicaments suivants.
+- **Utilisateurs** (administrateur) : page dédiée pour le code du foyer et les
+  rôles. Chaque compte du foyer apparaît directement dans le choix de la
+  personne lors de l'ajout d'un rappel ou d'un rendez-vous.
+- **Rendez-vous** : onglet RDV, rendez-vous par membre (objet, lieu, date,
+  notes), prochain rendez-vous affiché sur l'accueil.
 
 ## Rôles et matrice des droits
 
@@ -65,7 +92,9 @@ flutter test
 
 ### Android
 
-L'application cible Android en priorité. Le NDK `28.2.13676358` est requis par
+L'application cible Android en priorité. `google-services.json` n'est pas
+nécessaire pour compiler : le plugin Google Services n'est appliqué que si le
+fichier est présent. Le NDK `28.2.13676358` est requis par
 les dépendances natives (SQLite). S'il manque :
 
 ```bash
@@ -155,6 +184,8 @@ households/{hid}/medicines/{id}   armoire partagée
 households/{hid}/familyMembers/{id}
 households/{hid}/schedules/{id}
 households/{hid}/doseLogs/{id}    id déterministe = scheduleRemoteId-date
+households/{hid}/schedules/{id}   aussi les rendez-vous (kind = appointment)
+households/{hid}/settings/guards  pharmacies marquées de garde par l'admin
 households/{hid}/settings/app     préférences partagées
 householdCodes/{code}             code -> householdId (lecture connectée)
 ```
@@ -165,6 +196,12 @@ prise ; un lecteur ne peut rien écrire. Les journaux de prise utilisent un
 identifiant déterministe (`scheduleRemoteId-date`) et une clé unique locale
 `(scheduleId, date)`, ce qui rend l'enregistrement idempotent même si deux
 appareils valident la même prise.
+
+> Les nouveautés (rendez-vous, photos, gardes) utilisent uniquement des
+> collections déjà autorisées par les règles en place : **aucun redéploiement
+> Firebase n'est nécessaire**. `android/app/google-services.json` est
+> facultatif : le build Android fonctionne sans lui, Firebase étant initialisé
+> depuis `lib/firebase_options.dart`.
 
 ## Synchronisation et mode hors ligne
 
@@ -196,8 +233,10 @@ l'ouverture du dialogue d'ajout et le masquage des actions pour un lecteur.
 - Lorsqu'un compte est connecté, elles sont synchronisées avec le foyer dans
   Cloud Firestore pour être partagées entre les membres.
 - Aucun service d'analyse, de crash reporting ou de publicité n'est utilisé.
-- Les pharmacies fournies sont fictives et marquées **EXEMPLE**. Ne les utilisez
-  jamais pour appeler un vrai service de garde.
+- Les pharmacies fournies viennent d'OpenStreetMap ; elles peuvent être
+  incomplètes ou anciennes, et ne disent pas qui est de garde aujourd'hui.
+  Pour mettre à jour le fichier, relancez une requête Overpass
+  `amenity=pharmacy` et importez le JSON obtenu.
 - L'import JSON de pharmacies est prévu pour un fichier local vérifié par
   l'utilisateur.
 
@@ -214,7 +253,7 @@ lib/
     settings/           # préférences persistées
     sync/               # service Firestore + dépôts synchronisés
   main.dart             # porte d'entrée, tableau de bord, 4 onglets
-assets/data/            # jeu de données pharmacies fictives
+assets/data/            # pharmacies OpenStreetMap (ODbL)
 web/                    # assets SQLite pour le web
 test/                   # tests unitaires et widget
 ```

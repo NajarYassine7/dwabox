@@ -1,5 +1,10 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:path_provider/path_provider.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/ids.dart';
@@ -44,6 +49,7 @@ class CloudSyncService {
   static const doseRemindersEnabledKey = 'dose_reminders_enabled';
   static const expiryCheckHourKey = 'expiry_check_hour';
   static const _syncedHouseholdKey = 'synced_household_id';
+  static const guardMarksKey = 'guard_marks';
 
   bool get canManage => _profile.canManageHousehold;
   bool get canLog => _profile.canLogDoses;
@@ -82,6 +88,19 @@ class CloudSyncService {
     await _pullSchedules();
     await _pullLogs();
     await _pullSettings();
+    await _pullGuardMarks();
+    await _optionalCollection(_pullAppointments);
+  }
+
+  /// Collections added after the first release are skipped, instead of
+  /// failing the whole sync, while the household's Firestore rules have not
+  /// been redeployed yet.
+  Future<void> _optionalCollection(Future<void> Function() action) async {
+    try {
+      await action();
+    } on FirebaseException catch (error) {
+      if (error.code != 'permission-denied') rethrow;
+    }
   }
 
   /// Prevents data from two households leaking into the same SQLite cache when
@@ -97,6 +116,7 @@ class CloudSyncService {
     if (previous != null) {
       await _db.transaction(() async {
         await _db.delete(_db.intakeLogs).go();
+        await _db.delete(_db.appointments).go();
         await _db.delete(_db.intakeSchedules).go();
         await _db.delete(_db.familyMembers).go();
         await _db.delete(_db.medicines).go();
@@ -105,6 +125,7 @@ class CloudSyncService {
           notificationsEnabledKey,
           doseRemindersEnabledKey,
           expiryCheckHourKey,
+          guardMarksKey,
         ]) {
           await (_db.delete(_db.appSettingsTable)
                 ..where((row) => row.key.equals(key)))
@@ -125,6 +146,7 @@ class CloudSyncService {
     await _pushSchedules();
     await _pushLogs();
     await pushSettingsFromLocal();
+    await _optionalCollection(_pushAppointments);
   }
 
   // -------------------------------------------------------------------------
@@ -170,6 +192,87 @@ class CloudSyncService {
   Future<void> deleteMedicine(String remoteId) async {
     requireManage();
     await _collection('medicines').doc(remoteId).delete();
+    await _collection('medicines').doc(_photoDocId(remoteId)).delete();
+  }
+
+  // -------------------------------------------------------------------------
+  // Medicine photos
+  //
+  // Firebase Storage needs a paid plan, so a compressed copy of the photo is
+  // kept in a side document `medicines/{remoteId}__photo` (base64). The
+  // deployed rules already allow it, and older app versions skip it because
+  // it has no name.
+  // -------------------------------------------------------------------------
+
+  static const maxPhotoBytes = 700 * 1024;
+
+  String _photoDocId(String medicineRemoteId) => '${medicineRemoteId}__photo';
+
+  Future<String?> photoPathForMedicine(int id) async {
+    final row = await (_db.select(_db.medicines)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    return row?.photoPath;
+  }
+
+  Future<void> pushMedicinePhoto(int id) async {
+    requireManage();
+    if (kIsWeb) return;
+    final row = await (_db.select(_db.medicines)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (row == null) return;
+    final remoteId = await _ensureMedicineRemoteId(row);
+    final doc = _collection('medicines').doc(_photoDocId(remoteId));
+    final path = row.photoPath;
+    if (path == null || !File(path).existsSync()) {
+      await doc.delete();
+      return;
+    }
+    final bytes = await File(path).readAsBytes();
+    if (bytes.length > maxPhotoBytes) {
+      throw const SyncFailure(
+        'Photo trop lourde pour être partagée (700 Ko max). Reprenez-la.',
+      );
+    }
+    await doc.set({
+      'photoOf': remoteId,
+      'data': base64Encode(bytes),
+      'updatedAt': Timestamp.now(),
+      'updatedBy': _profile.uid,
+    });
+  }
+
+  Future<void> _pullPhotos(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) async {
+    if (kIsWeb) return;
+    Directory? folder;
+    for (final doc in docs) {
+      final data = doc.data();
+      final photoOf = data['photoOf'] as String?;
+      final encoded = data['data'] as String?;
+      if (photoOf == null || encoded == null) continue;
+      final medicine = await (_db.select(_db.medicines)
+            ..where((t) => t.remoteId.equals(photoOf)))
+          .getSingleOrNull();
+      if (medicine == null) continue;
+      final stamp = _asDate(data['updatedAt'])?.millisecondsSinceEpoch ?? 0;
+      final fileName = '${photoOf}_$stamp.jpg';
+      final current = medicine.photoPath;
+      if (current != null &&
+          current.endsWith(fileName) &&
+          File(current).existsSync()) {
+        continue;
+      }
+      folder ??= Directory(
+        '${(await getApplicationDocumentsDirectory()).path}/medicine_photos',
+      );
+      if (!folder.existsSync()) folder.createSync(recursive: true);
+      final file = File('${folder.path}/$fileName');
+      await file.writeAsBytes(base64Decode(encoded));
+      await (_db.update(_db.medicines)
+            ..where((t) => t.id.equals(medicine.id)))
+          .write(MedicinesCompanion(photoPath: Value(file.path)));
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -185,6 +288,7 @@ class CloudSyncService {
     await _collection('familyMembers').doc(remoteId).set({
       'name': row.name,
       'colorValue': row.colorValue,
+      'accountUid': row.accountUid,
       'createdAt': Timestamp.fromDate(row.createdAt),
       'updatedBy': _profile.uid,
     }, SetOptions(merge: true));
@@ -218,6 +322,8 @@ class CloudSyncService {
       'daysOfWeek': row.daysOfWeek,
       'doseLabel': row.doseLabel,
       'active': row.active,
+      'endDate':
+          row.endDate == null ? null : Timestamp.fromDate(row.endDate!),
       'createdAt': Timestamp.fromDate(row.createdAt),
       'updatedBy': _profile.uid,
     }, SetOptions(merge: true));
@@ -226,6 +332,54 @@ class CloudSyncService {
   Future<void> deleteSchedule(String remoteId) async {
     requireManage();
     await _collection('schedules').doc(remoteId).delete();
+  }
+
+  // -------------------------------------------------------------------------
+  // Appointments
+  //
+  // Stored in the `schedules` collection with `kind: appointment`, which the
+  // deployed security rules already allow for administrators. Older app
+  // versions skip these documents because they have no medicine.
+  // -------------------------------------------------------------------------
+
+  static const appointmentKind = 'appointment';
+
+  Future<void> pushAppointment(int id) async {
+    requireManage();
+    final row = await (_db.select(_db.appointments)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (row == null) return;
+    final memberRemoteId = await _memberRemoteId(row.memberId);
+    if (memberRemoteId == null) return;
+    var remoteId = row.remoteId;
+    if (remoteId == null || remoteId.isEmpty) {
+      remoteId = newRemoteId();
+      await (_db.update(_db.appointments)..where((t) => t.id.equals(row.id)))
+          .write(AppointmentsCompanion(remoteId: Value(remoteId)));
+    }
+    await _collection('schedules').doc(remoteId).set({
+      'kind': appointmentKind,
+      'memberRemoteId': memberRemoteId,
+      'title': row.title,
+      'location': row.location,
+      'scheduledAt': Timestamp.fromDate(row.scheduledAt),
+      'notes': row.notes,
+      'createdAt': Timestamp.fromDate(row.createdAt),
+      'updatedBy': _profile.uid,
+    }, SetOptions(merge: true));
+  }
+
+  Future<void> deleteAppointment(String remoteId) async {
+    requireManage();
+    await _collection('schedules').doc(remoteId).delete();
+  }
+
+  Future<String?> remoteIdForAppointment(int localId) async {
+    final row = await (_db.select(_db.appointments)
+          ..where((t) => t.id.equals(localId)))
+        .getSingleOrNull();
+    return row?.remoteId;
   }
 
   // -------------------------------------------------------------------------
@@ -302,6 +456,23 @@ class CloudSyncService {
       'updatedAt': FieldValue.serverTimestamp(),
       'updatedBy': _profile.uid,
     }, SetOptions(merge: true));
+  }
+
+  /// On-call pharmacies marked by the administrator, shared as a JSON list
+  /// in `settings/guards` (the deployed rules allow any settings document).
+  Future<void> pushGuardMarks(String json) async {
+    requireManage();
+    await _household.collection('settings').doc('guards').set({
+      'marks': json,
+      'updatedAt': FieldValue.serverTimestamp(),
+      'updatedBy': _profile.uid,
+    });
+  }
+
+  Future<void> _pullGuardMarks() async {
+    final doc = await _household.collection('settings').doc('guards').get();
+    final marks = doc.data()?['marks'];
+    if (marks is String) await _putSetting(guardMarksKey, marks);
   }
 
   Future<void> pushSettingsFromLocal() async {
@@ -442,6 +613,13 @@ class CloudSyncService {
     }
   }
 
+  Future<void> _pushAppointments() async {
+    final rows = await _db.select(_db.appointments).get();
+    for (final row in rows) {
+      await pushAppointment(row.id);
+    }
+  }
+
   Future<void> _pushLogs() async {
     final rows = await _db.select(_db.intakeLogs).get();
     for (final row in rows) {
@@ -463,6 +641,7 @@ class CloudSyncService {
       final name = (data['name'] as String?)?.trim();
       if (name == null || name.isEmpty) continue;
       final colorValue = data['colorValue'] as int?;
+      final accountUid = data['accountUid'] as String?;
       final createdAt = _asDate(data['createdAt']) ?? DateTime.now();
       if (existing == null) {
         await _db.into(_db.familyMembers).insert(
@@ -471,6 +650,7 @@ class CloudSyncService {
                 colorValue: Value(colorValue),
                 createdAt: Value(createdAt),
                 remoteId: Value(doc.id),
+                accountUid: Value(accountUid),
               ),
             );
       } else {
@@ -480,6 +660,7 @@ class CloudSyncService {
           FamilyMembersCompanion(
             name: Value(name),
             colorValue: Value(colorValue),
+            accountUid: Value(accountUid),
           ),
         );
       }
@@ -488,8 +669,13 @@ class CloudSyncService {
 
   Future<void> _pullMedicines() async {
     final snapshot = await _collection('medicines').get();
+    final photoDocs = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
     for (final doc in snapshot.docs) {
       final data = doc.data();
+      if (data['photoOf'] != null) {
+        photoDocs.add(doc);
+        continue;
+      }
       final name = (data['name'] as String?)?.trim();
       if (name == null || name.isEmpty) continue;
       final categoryId = await _categoryIdForName(
@@ -532,12 +718,14 @@ class CloudSyncService {
         );
       }
     }
+    await _pullPhotos(photoDocs);
   }
 
   Future<void> _pullSchedules() async {
     final snapshot = await _collection('schedules').get();
     for (final doc in snapshot.docs) {
       final data = doc.data();
+      if (data['kind'] == appointmentKind) continue;
       final memberRemoteId = data['memberRemoteId'] as String?;
       final medicineRemoteId = data['medicineRemoteId'] as String?;
       if (memberRemoteId == null || medicineRemoteId == null) continue;
@@ -567,6 +755,7 @@ class CloudSyncService {
                 active: Value(data['active'] as bool? ?? true),
                 createdAt: Value(_asDate(data['createdAt']) ?? DateTime.now()),
                 remoteId: Value(doc.id),
+                endDate: Value(_asDate(data['endDate'])),
               ),
             );
       } else {
@@ -581,6 +770,7 @@ class CloudSyncService {
             daysOfWeek: Value(daysOfWeek.clamp(0, 127)),
             doseLabel: Value(data['doseLabel'] as String?),
             active: Value(data['active'] as bool? ?? true),
+            endDate: Value(_asDate(data['endDate'])),
           ),
         );
       }
@@ -639,6 +829,57 @@ class CloudSyncService {
               remoteId: Value(doc.id),
             ),
           );
+    }
+  }
+
+  Future<void> _pullAppointments() async {
+    final snapshot = await _collection('schedules')
+        .where('kind', isEqualTo: appointmentKind)
+        .get();
+    for (final doc in snapshot.docs) {
+      final data = doc.data();
+      final memberRemoteId = data['memberRemoteId'] as String?;
+      final title = (data['title'] as String?)?.trim();
+      final scheduledAt = _asDate(data['scheduledAt']);
+      if (memberRemoteId == null ||
+          title == null ||
+          title.isEmpty ||
+          scheduledAt == null) {
+        continue;
+      }
+      final member = await (_db.select(_db.familyMembers)
+            ..where((t) => t.remoteId.equals(memberRemoteId)))
+          .getSingleOrNull();
+      if (member == null) continue;
+      final existing = await (_db.select(_db.appointments)
+            ..where((t) => t.remoteId.equals(doc.id)))
+          .getSingleOrNull();
+      if (existing == null) {
+        await _db.into(_db.appointments).insert(
+              AppointmentsCompanion.insert(
+                memberId: member.id,
+                title: title,
+                scheduledAt: scheduledAt,
+                location: Value(data['location'] as String?),
+                notes: Value(data['notes'] as String?),
+                createdAt:
+                    Value(_asDate(data['createdAt']) ?? DateTime.now()),
+                remoteId: Value(doc.id),
+              ),
+            );
+      } else {
+        await (_db.update(_db.appointments)
+              ..where((t) => t.id.equals(existing.id)))
+            .write(
+          AppointmentsCompanion(
+            memberId: Value(member.id),
+            title: Value(title),
+            scheduledAt: Value(scheduledAt),
+            location: Value(data['location'] as String?),
+            notes: Value(data['notes'] as String?),
+          ),
+        );
+      }
     }
   }
 

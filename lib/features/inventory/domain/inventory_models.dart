@@ -30,6 +30,7 @@ class Medicine {
     required this.lowStockThreshold,
     required this.createdAt,
     required this.updatedAt,
+    this.photoPath,
   });
 
   final int id;
@@ -41,6 +42,9 @@ class Medicine {
   final int lowStockThreshold;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  /// Local photo of the box, if one was taken on this device.
+  final String? photoPath;
 
   bool get isOutOfStock => quantity <= 0;
 
@@ -73,6 +77,7 @@ class Medicine {
       lowStockThreshold: lowStockThreshold ?? this.lowStockThreshold,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      photoPath: photoPath,
     );
   }
 }
@@ -85,6 +90,7 @@ class MedicineDraft {
     required this.quantity,
     required this.expiryDate,
     this.lowStockThreshold = 3,
+    this.photoPath,
   });
 
   final String name;
@@ -92,4 +98,5 @@ class MedicineDraft {
   final int quantity;
   final DateTime? expiryDate;
   final int lowStockThreshold;
+  final String? photoPath;
 }

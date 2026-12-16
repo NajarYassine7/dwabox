@@ -294,11 +294,9 @@ class FirebaseAuthRepository implements AuthRepository {
       if (!codeDoc.exists || householdId == null) {
         throw const AuthFailure('Code de foyer introuvable. Vérifiez le code.');
       }
-      final householdDoc = await _households.doc(householdId).get();
-      if (!householdDoc.exists) {
-        throw const AuthFailure('Ce foyer n’existe plus.');
-      }
-
+      // The code document is the authoritative code -> household mapping, and
+      // `households/{hid}` is only readable by existing members, so a newcomer
+      // cannot (and must not) read it before the membership below exists.
       await _households
           .doc(householdId)
           .collection('members')

@@ -7,12 +7,16 @@ class FamilyMember {
     required this.name,
     required this.colorValue,
     required this.createdAt,
+    this.accountUid,
   });
 
   final int id;
   final String name;
   final int? colorValue;
   final DateTime createdAt;
+
+  /// Firebase uid when this profile belongs to a household account.
+  final String? accountUid;
 }
 
 enum IntakeSlot {
@@ -45,6 +49,7 @@ class IntakeSchedule {
     required this.doseLabel,
     required this.active,
     required this.createdAt,
+    this.endDate,
   });
 
   final int id;
@@ -57,8 +62,26 @@ class IntakeSchedule {
   final bool active;
   final DateTime createdAt;
 
+  /// Last day of the treatment (inclusive), or null for an ongoing one.
+  final DateTime? endDate;
+
   bool runsOn(DateTime date) =>
-      active && Weekdays.includes(daysOfWeek, date);
+      active && Weekdays.includes(daysOfWeek, date) && !isFinishedOn(date);
+
+  /// True once [date] is after the last day of the treatment.
+  bool isFinishedOn(DateTime date) =>
+      endDate != null && dateOnly(date).isAfter(dateOnly(endDate!));
+
+  /// 1-based day of the treatment and its total length, when it has an end.
+  ({int day, int total})? treatmentProgress(DateTime date) {
+    final end = endDate;
+    if (end == null) return null;
+    final start = dateOnly(createdAt);
+    final total = dateOnly(end).difference(start).inDays + 1;
+    final day = dateOnly(date).difference(start).inDays + 1;
+    if (total <= 0) return null;
+    return (day: day.clamp(1, total), total: total);
+  }
 
   IntakeSchedule copyWith({
     int? memberId,
@@ -68,6 +91,8 @@ class IntakeSchedule {
     int? daysOfWeek,
     String? doseLabel,
     bool? active,
+    DateTime? endDate,
+    bool clearEndDate = false,
   }) {
     return IntakeSchedule(
       id: id,
@@ -79,6 +104,7 @@ class IntakeSchedule {
       doseLabel: doseLabel ?? this.doseLabel,
       active: active ?? this.active,
       createdAt: createdAt,
+      endDate: clearEndDate ? null : (endDate ?? this.endDate),
     );
   }
 }
@@ -205,4 +231,100 @@ bool isSameDay(DateTime a, DateTime b) =>
     if (candidates.isNotEmpty) return candidates.first;
   }
   return null;
+}
+
+/// Default intake times for a number of doses per day (minutes since midnight).
+List<int> defaultDoseTimes(int dosesPerDay) {
+  return switch (dosesPerDay) {
+    <= 1 => [8 * 60],
+    2 => [8 * 60, 20 * 60],
+    3 => [8 * 60, 13 * 60, 20 * 60],
+    4 => [8 * 60, 12 * 60, 16 * 60, 20 * 60],
+    5 => [7 * 60, 10 * 60, 13 * 60, 17 * 60, 21 * 60],
+    _ => [6 * 60, 9 * 60, 12 * 60, 15 * 60, 18 * 60, 21 * 60],
+  };
+}
+
+/// Slot that matches a time of day, used when several doses are generated.
+IntakeSlot slotForMinutes(int minutes) {
+  if (minutes < 11 * 60) return IntakeSlot.matin;
+  if (minutes < 16 * 60) return IntakeSlot.midi;
+  if (minutes >= 18 * 60) return IntakeSlot.soir;
+  return IntakeSlot.autre;
+}
+
+/// Doses of one medicine for one member on one day that were not all taken.
+class MissedDoseEntry {
+  const MissedDoseEntry({
+    required this.date,
+    required this.member,
+    required this.medicine,
+    required this.planned,
+    required this.taken,
+  });
+
+  final DateTime date;
+  final FamilyMember member;
+  final Medicine medicine;
+  final int planned;
+  final int taken;
+
+  bool get isPartial => taken > 0 && taken < planned;
+  int get missed => planned - taken;
+}
+
+/// Groups past occurrences by member and medicine and keeps the ones where
+/// at least one planned dose was not recorded. Doses planned before the
+/// schedule existed are ignored.
+List<MissedDoseEntry> summarizeMissedDoses(
+  Map<DateTime, List<DoseOccurrence>> occurrencesByDay,
+) {
+  final result = <MissedDoseEntry>[];
+  final days = occurrencesByDay.keys.toList()..sort((a, b) => b.compareTo(a));
+  for (final day in days) {
+    final groups = <(int, int), List<DoseOccurrence>>{};
+    for (final occurrence in occurrencesByDay[day]!) {
+      if (dateOnly(occurrence.schedule.createdAt).isAfter(dateOnly(day))) {
+        continue;
+      }
+      groups
+          .putIfAbsent(
+            (occurrence.member.id, occurrence.medicine.id),
+            () => [],
+          )
+          .add(occurrence);
+    }
+    for (final group in groups.values) {
+      final taken = group.where((item) => item.isTaken).length;
+      if (taken < group.length) {
+        result.add(MissedDoseEntry(
+          date: dateOnly(day),
+          member: group.first.member,
+          medicine: group.first.medicine,
+          planned: group.length,
+          taken: taken,
+        ));
+      }
+    }
+  }
+  return result;
+}
+
+/// A medical appointment planned for a household member.
+class Appointment {
+  const Appointment({
+    required this.id,
+    required this.memberId,
+    required this.title,
+    required this.location,
+    required this.scheduledAt,
+    required this.notes,
+  });
+
+  final int id;
+  final int memberId;
+  final String title;
+  final String? location;
+  final DateTime scheduledAt;
+  final String? notes;
 }

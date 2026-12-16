@@ -99,6 +99,7 @@ service cloud.firestore {
         allow write: if isAdmin(hid);
       }
 
+      // Intake reminders, and appointments (kind == 'appointment').
       match /schedules/{scheduleId} {
         allow read: if isMember(hid);
         allow write: if isAdmin(hid);

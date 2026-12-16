@@ -12,6 +12,9 @@ class FamilyMembers extends Table {
 
   /// Cloud Firestore document id. Null until the row is pushed.
   TextColumn get remoteId => text().nullable()();
+
+  /// Firebase uid when this pillbox profile represents a household account.
+  TextColumn get accountUid => text().nullable()();
 }
 
 @DataClassName('CategoryRow')
@@ -35,6 +38,9 @@ class Medicines extends Table {
 
   /// Cloud Firestore document id. Null until the row is pushed.
   TextColumn get remoteId => text().nullable()();
+
+  /// Local file path of a photo of the box (device only, not synced).
+  TextColumn get photoPath => text().nullable()();
 }
 
 @DataClassName('IntakeScheduleRow')
@@ -62,6 +68,9 @@ class IntakeSchedules extends Table {
 
   /// Cloud Firestore document id. Null until the row is pushed.
   TextColumn get remoteId => text().nullable()();
+
+  /// Last day of the treatment (inclusive). Null means no end date.
+  DateTimeColumn get endDate => dateTime().nullable()();
 }
 
 @DataClassName('IntakeLogRow')
@@ -91,6 +100,24 @@ class IntakeLogs extends Table {
       ];
 }
 
+@DataClassName('AppointmentRow')
+class Appointments extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get memberId => integer().references(
+        FamilyMembers,
+        #id,
+        onDelete: KeyAction.cascade,
+      )();
+  TextColumn get title => text().withLength(min: 1, max: 120)();
+  TextColumn get location => text().nullable()();
+  DateTimeColumn get scheduledAt => dateTime()();
+  TextColumn get notes => text().nullable()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+
+  /// Cloud Firestore document id. Null until the row is pushed.
+  TextColumn get remoteId => text().nullable()();
+}
+
 @DataClassName('PharmacyRow')
 class Pharmacies extends Table {
   IntColumn get id => integer().autoIncrement()();
@@ -101,6 +128,10 @@ class Pharmacies extends Table {
   TextColumn get guardPeriod => text().withDefault(const Constant(''))();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
   BoolColumn get isSample => boolean().withDefault(const Constant(false))();
+
+  /// Position from OpenStreetMap, used for the map link.
+  RealColumn get latitude => real().nullable()();
+  RealColumn get longitude => real().nullable()();
 }
 
 @DataClassName('SettingRow')
@@ -122,6 +153,7 @@ class AppSettingsTable extends Table {
     Medicines,
     IntakeSchedules,
     IntakeLogs,
+    Appointments,
     Pharmacies,
     AppSettingsTable,
   ],
@@ -141,7 +173,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -156,11 +188,39 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(intakeSchedules, intakeSchedules.remoteId);
             await m.addColumn(intakeLogs, intakeLogs.remoteId);
           }
+          if (from < 3) {
+            await m.addColumn(familyMembers, familyMembers.accountUid);
+            await m.addColumn(medicines, medicines.photoPath);
+            await m.addColumn(intakeSchedules, intakeSchedules.endDate);
+            await m.createTable(appointments);
+            await m.addColumn(pharmacies, pharmacies.latitude);
+            await m.addColumn(pharmacies, pharmacies.longitude);
+          }
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
         },
       );
+
+  /// Device-local key/value helpers (not synchronised).
+  Future<String?> readLocalValue(String key) async {
+    final row = await (select(appSettingsTable)
+          ..where((t) => t.key.equals(key)))
+        .getSingleOrNull();
+    return row?.value;
+  }
+
+  Stream<String?> watchLocalValue(String key) {
+    return (select(appSettingsTable)..where((t) => t.key.equals(key)))
+        .watchSingleOrNull()
+        .map((row) => row?.value);
+  }
+
+  Future<void> writeLocalValue(String key, String value) {
+    return into(appSettingsTable).insertOnConflictUpdate(
+      AppSettingsTableCompanion.insert(key: key, value: value),
+    );
+  }
 
   Future<void> _seedCategories() async {
     const names = <String>[

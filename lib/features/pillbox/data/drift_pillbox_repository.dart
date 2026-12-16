@@ -24,6 +24,7 @@ class DriftPillboxRepository implements PillboxRepository {
                     name: row.name,
                     colorValue: row.colorValue,
                     createdAt: row.createdAt,
+                    accountUid: row.accountUid,
                   ))
               .toList(),
         );
@@ -49,6 +50,7 @@ class DriftPillboxRepository implements PillboxRepository {
       doseLabel: row.doseLabel,
       active: row.active,
       createdAt: row.createdAt,
+      endDate: row.endDate,
     );
   }
 
@@ -102,12 +104,14 @@ class DriftPillboxRepository implements PillboxRepository {
           lowStockThreshold: medicineRow.lowStockThreshold,
           createdAt: medicineRow.createdAt,
           updatedAt: medicineRow.updatedAt,
+          photoPath: medicineRow.photoPath,
         );
         final member = FamilyMember(
           id: memberRow.id,
           name: memberRow.name,
           colorValue: memberRow.colorValue,
           createdAt: memberRow.createdAt,
+          accountUid: memberRow.accountUid,
         );
         return DoseOccurrence(
           schedule: schedule,
@@ -130,12 +134,13 @@ class DriftPillboxRepository implements PillboxRepository {
   }
 
   @override
-  Future<int> addMember(String name, {int? colorValue}) {
+  Future<int> addMember(String name, {int? colorValue, String? accountUid}) {
     return _db.into(_db.familyMembers).insert(
           FamilyMembersCompanion.insert(
             name: name.trim(),
             colorValue: Value(colorValue),
             remoteId: Value(newRemoteId()),
+            accountUid: Value(accountUid),
           ),
         );
   }
@@ -163,6 +168,7 @@ class DriftPillboxRepository implements PillboxRepository {
     required int timeMinutes,
     required int daysOfWeek,
     String? doseLabel,
+    DateTime? endDate,
   }) {
     return _db.into(_db.intakeSchedules).insert(
           IntakeSchedulesCompanion.insert(
@@ -173,6 +179,7 @@ class DriftPillboxRepository implements PillboxRepository {
             daysOfWeek: Value(daysOfWeek.clamp(0, Weekdays.everyDay)),
             doseLabel: Value(doseLabel?.trim().isEmpty ?? true ? null : doseLabel!.trim()),
             remoteId: Value(newRemoteId()),
+            endDate: Value(endDate == null ? null : dateOnly(endDate)),
           ),
         );
   }
@@ -190,6 +197,7 @@ class DriftPillboxRepository implements PillboxRepository {
         daysOfWeek: Value(schedule.daysOfWeek.clamp(0, Weekdays.everyDay)),
         doseLabel: Value(schedule.doseLabel),
         active: Value(schedule.active),
+        endDate: Value(schedule.endDate),
       ),
     );
   }
@@ -270,6 +278,73 @@ class DriftPillboxRepository implements PillboxRepository {
         ),
       );
     });
+  }
+
+  @override
+  Stream<List<Appointment>> watchAppointments() {
+    final query = _db.select(_db.appointments)
+      ..orderBy([(t) => OrderingTerm.asc(t.scheduledAt)]);
+    return query.watch().map(
+          (rows) => rows
+              .map((row) => Appointment(
+                    id: row.id,
+                    memberId: row.memberId,
+                    title: row.title,
+                    location: row.location,
+                    scheduledAt: row.scheduledAt,
+                    notes: row.notes,
+                  ))
+              .toList(),
+        );
+  }
+
+  @override
+  Future<int> addAppointment({
+    required int memberId,
+    required String title,
+    required DateTime scheduledAt,
+    String? location,
+    String? notes,
+  }) {
+    String? clean(String? value) =>
+        value == null || value.trim().isEmpty ? null : value.trim();
+    return _db.into(_db.appointments).insert(
+          AppointmentsCompanion.insert(
+            memberId: memberId,
+            title: title.trim(),
+            scheduledAt: scheduledAt,
+            location: Value(clean(location)),
+            notes: Value(clean(notes)),
+            remoteId: Value(newRemoteId()),
+          ),
+        );
+  }
+
+  @override
+  Future<void> updateAppointment({
+    required int id,
+    required int memberId,
+    required String title,
+    required DateTime scheduledAt,
+    String? location,
+    String? notes,
+  }) async {
+    String? clean(String? value) =>
+        value == null || value.trim().isEmpty ? null : value.trim();
+    await (_db.update(_db.appointments)..where((t) => t.id.equals(id))).write(
+      AppointmentsCompanion(
+        memberId: Value(memberId),
+        title: Value(title.trim()),
+        scheduledAt: Value(scheduledAt),
+        location: Value(clean(location)),
+        notes: Value(clean(notes)),
+      ),
+    );
+  }
+
+  @override
+  Future<void> deleteAppointment(int id) async {
+    await (_db.delete(_db.appointments)..where((t) => t.id.equals(id))).go();
   }
 
   IntakeLog _mapLog(IntakeLogRow row) {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -12,6 +14,7 @@ import '../features/inventory/domain/inventory_filters.dart';
 import '../features/inventory/domain/inventory_models.dart';
 import '../features/inventory/domain/inventory_repository.dart';
 import '../features/pharmacies/data/drift_pharmacy_repository.dart';
+import '../features/pharmacies/domain/guard_marks.dart';
 import '../features/pharmacies/domain/pharmacy_models.dart';
 import '../features/pharmacies/domain/pharmacy_repository.dart';
 import '../features/pillbox/data/drift_pillbox_repository.dart';
@@ -38,8 +41,18 @@ final databaseProvider = Provider<AppDatabase>((ref) {
 });
 
 /// Local calendar day. Read through this provider so tests can override it.
+/// Current calendar day. Recomputed just after midnight so the pillbox
+/// checks start fresh every day even if the app stays open.
 final todayProvider = Provider<DateTime>((ref) {
-  return dateOnly(ref.watch(clockProvider).now());
+  final now = ref.watch(clockProvider).now();
+  final today = dateOnly(now);
+  final tomorrow = DateTime(today.year, today.month, today.day + 1);
+  final timer = Timer(
+    tomorrow.difference(now) + const Duration(seconds: 1),
+    ref.invalidateSelf,
+  );
+  ref.onDispose(timer.cancel);
+  return today;
 });
 
 // ---------------------------------------------------------------------------
@@ -322,6 +335,25 @@ final occurrencesForDayProvider =
   return ref.watch(pillboxRepositoryProvider).watchOccurrences(date);
 });
 
+final appointmentsProvider = StreamProvider<List<Appointment>>((ref) {
+  return ref.watch(pillboxRepositoryProvider).watchAppointments();
+});
+
+/// Doses that were not (or only partly) recorded during the last 14 days.
+final missedDosesProvider = FutureProvider<List<MissedDoseEntry>>((ref) async {
+  final repository = ref.watch(pillboxRepositoryProvider);
+  final today = ref.watch(todayProvider);
+  // Recompute when a dose is logged or a schedule changes.
+  ref.watch(recentLogsProvider);
+  ref.watch(schedulesProvider);
+  final byDay = <DateTime, List<DoseOccurrence>>{};
+  for (var offset = 1; offset <= 14; offset++) {
+    final day = DateTime(today.year, today.month, today.day - offset);
+    byDay[day] = await repository.watchOccurrences(day).first;
+  }
+  return summarizeMissedDoses(byDay);
+});
+
 final recentLogsProvider = StreamProvider<List<IntakeLog>>((ref) {
   return ref.watch(pillboxRepositoryProvider).watchRecentLogs();
 });
@@ -335,6 +367,24 @@ final pharmaciesProvider = StreamProvider<List<Pharmacy>>((ref) async* {
   await repository.ensureSeededFromAsset();
   yield* repository.watchPharmacies();
 });
+
+final guardMarksProvider = StreamProvider<List<GuardMark>>((ref) {
+  return ref
+      .watch(databaseProvider)
+      .watchLocalValue(CloudSyncService.guardMarksKey)
+      .map(decodeGuardMarks);
+});
+
+/// Saves the on-call list locally, then shares it with the household.
+Future<void> saveGuardMarks(WidgetRef ref, List<GuardMark> marks) async {
+  final cloud = ref.read(cloudSyncProvider);
+  cloud?.requireManage();
+  final json = encodeGuardMarks(marks);
+  await ref
+      .read(databaseProvider)
+      .writeLocalValue(CloudSyncService.guardMarksKey, json);
+  await cloud?.pushGuardMarks(json);
+}
 
 final pharmacyLastUpdatedProvider = FutureProvider<DateTime?>((ref) async {
   // Re-read when the imported dataset changes.
