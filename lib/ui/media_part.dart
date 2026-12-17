@@ -46,7 +46,7 @@ class _MedicineThumbnail extends StatelessWidget {
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => showDialog<void>(
+        onTap: () => showDwaDialog<void>(
           context: context,
           builder: (dialogContext) => Dialog(
             clipBehavior: Clip.antiAlias,

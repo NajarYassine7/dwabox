@@ -17,6 +17,24 @@ String _timeLabel(DateTime value) {
 }
 
 const _agendaWeekdays = ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'];
+const _agendaMonths = [
+  'janvier',
+  'février',
+  'mars',
+  'avril',
+  'mai',
+  'juin',
+  'juillet',
+  'août',
+  'septembre',
+  'octobre',
+  'novembre',
+  'décembre',
+];
+
+String _agendaMonthLabel(DateTime date) {
+  return '${_agendaMonths[date.month - 1]} ${date.year}';
+}
 
 String _agendaDayTitle(DateTime date, DateTime today) {
   if (isSameDay(date, today)) return 'Aujourd’hui';
@@ -57,15 +75,16 @@ class _AppointmentsViewState extends ConsumerState<_AppointmentsView> {
         final forMember = _memberId == null
             ? all
             : all.where((item) => item.memberId == _memberId).toList();
-        final upcoming = forMember
-            .where((item) => !item.scheduledAt.isBefore(now))
-            .toList()
-          ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
-        final past = forMember
-            .where((item) => item.scheduledAt.isBefore(now))
-            .toList()
-          ..sort((a, b) => b.scheduledAt.compareTo(a.scheduledAt));
+        final upcoming =
+            forMember.where((item) => !item.scheduledAt.isBefore(now)).toList()
+              ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
+        final past =
+            forMember.where((item) => item.scheduledAt.isBefore(now)).toList()
+              ..sort((a, b) => b.scheduledAt.compareTo(a.scheduledAt));
         final base = _showPast ? past : upcoming;
+        final selectedMember = members
+            .where((member) => member.id == _memberId)
+            .firstOrNull;
 
         final days = [
           for (var offset = 0; offset < 7; offset++)
@@ -81,8 +100,8 @@ class _AppointmentsViewState extends ConsumerState<_AppointmentsView> {
         final visible = _showPast || selectedDay == null
             ? base
             : base
-                .where((item) => isSameDay(item.scheduledAt, selectedDay))
-                .toList();
+                  .where((item) => isSameDay(item.scheduledAt, selectedDay))
+                  .toList();
 
         final groups = <DateTime, List<Appointment>>{};
         for (final appointment in visible) {
@@ -91,9 +110,7 @@ class _AppointmentsViewState extends ConsumerState<_AppointmentsView> {
               .add(appointment);
         }
         final groupDays = groups.keys.toList()
-          ..sort(
-            (a, b) => _showPast ? b.compareTo(a) : a.compareTo(b),
-          );
+          ..sort((a, b) => _showPast ? b.compareTo(a) : a.compareTo(b));
 
         return LayoutBuilder(
           builder: (context, constraints) {
@@ -102,37 +119,29 @@ class _AppointmentsViewState extends ConsumerState<_AppointmentsView> {
                 : DwaSpacing.screen;
             return ListView(
               key: const Key('agenda-list'),
-              padding: EdgeInsets.fromLTRB(
-                gutter,
-                DwaSpacing.xs,
-                gutter,
-                96,
-              ),
+              padding: EdgeInsets.fromLTRB(gutter, DwaSpacing.xs, gutter, 96),
               children: [
                 DwaPageHeader(
                   overline: 'Agenda du foyer · ${_todayLabel(today)}',
                   title: 'Rendez-vous',
-                  subtitle: 'Les rendez-vous de la famille, à venir et passés.',
+                  subtitle: selectedMember == null
+                      ? 'Les rendez-vous de la famille, à venir et passés.'
+                      : 'Rendez-vous de ${selectedMember.name}, à venir et passés.',
                 ),
                 const SizedBox(height: DwaSpacing.md),
-                SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(
-                      value: false,
-                      label: Text('À venir'),
-                      icon: Icon(Icons.upcoming_outlined, size: 18),
-                    ),
-                    ButtonSegment(
-                      value: true,
-                      label: Text('Passés'),
-                      icon: Icon(Icons.history, size: 18),
-                    ),
-                  ],
-                  selected: {_showPast},
-                  onSelectionChanged: (value) => setState(() {
-                    _showPast = value.first;
+                _AgendaCalendarCard(
+                  today: today,
+                  showPast: _showPast,
+                  upcomingCount: upcoming.length,
+                  pastCount: past.length,
+                  days: days,
+                  selectedDay: _selectedDay,
+                  countFor: (day) => countByDay[isoDate(day)] ?? 0,
+                  onShowPastChanged: (value) => setState(() {
+                    _showPast = value;
                     _selectedDay = null;
                   }),
+                  onDaySelected: (day) => setState(() => _selectedDay = day),
                 ),
                 if (members.isNotEmpty) ...[
                   const SizedBox(height: DwaSpacing.sm),
@@ -142,29 +151,23 @@ class _AppointmentsViewState extends ConsumerState<_AppointmentsView> {
                     onSelected: (id) => setState(() => _memberId = id),
                   ),
                 ],
-                if (!_showPast) ...[
-                  const SizedBox(height: DwaSpacing.md),
-                  _AgendaDateStrip(
-                    days: days,
-                    selectedDay: _selectedDay,
-                    countFor: (day) => countByDay[isoDate(day)] ?? 0,
-                    onSelected: (day) => setState(() => _selectedDay = day),
-                  ),
-                ],
                 const SizedBox(height: DwaSpacing.md),
                 if (visible.isEmpty)
                   DwaEmptyState(
-                    icon: _showPast
-                        ? Icons.event_busy_outlined
-                        : Icons.event_note_outlined,
+                    illustration: DwaIllustrationKind.agenda,
+                    plateCaption: _showPast
+                        ? 'Pl. V · Archives'
+                        : selectedDay != null
+                        ? 'Pl. V · Journée'
+                        : 'Pl. V · Agenda',
                     title: _showPast
                         ? 'Aucun rendez-vous passé'
                         : selectedDay != null
-                            ? 'Aucun rendez-vous ce jour-là'
-                            : 'Aucun rendez-vous prévu',
+                        ? 'Aucun rendez-vous ce jour-là'
+                        : 'Aucun rendez-vous prévu',
                     message: isAdmin
                         ? 'Ajoutez un rendez-vous avec le bouton '
-                            '« Rendez-vous ».'
+                              '« Rendez-vous ».'
                         : 'L’administrateur du foyer peut en ajouter.',
                   )
                 else ...[
@@ -197,13 +200,17 @@ class _AppointmentsViewState extends ConsumerState<_AppointmentsView> {
                       count: groups[day]!.length,
                       today: today,
                     ),
-                    const SizedBox(height: DwaSpacing.xs),
-                    for (final appointment in groups[day]!)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
+                    const SizedBox(height: 8),
+                    for (final (index, appointment)
+                        in groups[day]!.indexed)
+                      _AgendaTimelineEntry(
+                        appointment: appointment,
+                        now: now,
+                        isLast: index == groups[day]!.length - 1,
                         child: _AppointmentCard(
                           appointment: appointment,
-                          memberName: members
+                          memberName:
+                              members
                                   .where((m) => m.id == appointment.memberId)
                                   .firstOrNull
                                   ?.name ??
@@ -223,15 +230,162 @@ class _AppointmentsViewState extends ConsumerState<_AppointmentsView> {
   }
 }
 
+/// Editorial calendar header with the month band, upcoming/past toggle and
+/// horizontal day selector.
+class _AgendaCalendarCard extends StatelessWidget {
+  const _AgendaCalendarCard({
+    required this.today,
+    required this.showPast,
+    required this.upcomingCount,
+    required this.pastCount,
+    required this.days,
+    required this.selectedDay,
+    required this.countFor,
+    required this.onShowPastChanged,
+    required this.onDaySelected,
+  });
+
+  final DateTime today;
+  final bool showPast;
+  final int upcomingCount;
+  final int pastCount;
+  final List<DateTime> days;
+  final DateTime? selectedDay;
+  final int Function(DateTime day) countFor;
+  final ValueChanged<bool> onShowPastChanged;
+  final ValueChanged<DateTime?> onDaySelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    const cream = DwaColors.onPrimary;
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final subtitle = showPast
+        ? pastCount <= 1
+              ? '$pastCount rendez-vous passé'
+              : '$pastCount rendez-vous passés'
+        : '$upcomingCount rendez-vous à venir';
+    final toggle = SegmentedButton<bool>(
+      showSelectedIcon: false,
+      style: const ButtonStyle(
+        visualDensity: VisualDensity.compact,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        minimumSize: WidgetStatePropertyAll(Size(0, 36)),
+        padding: WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        ),
+      ),
+      segments: const [
+        ButtonSegment(value: false, label: Text('À venir')),
+        ButtonSegment(value: true, label: Text('Passés')),
+      ],
+      selected: {showPast},
+      onSelectionChanged: (value) => onShowPastChanged(value.first),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Keep the month band compact on phones and large text: the mode
+        // toggle then sits under the header instead of squeezing it.
+        final inlineToggle = constraints.maxWidth >= 480 && scale <= 1.3;
+        return DwaCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                color: DwaColors.primary,
+                padding: const EdgeInsets.fromLTRB(12, 9, 10, 9),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: cream.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(DwaRadius.sm),
+                        border: Border.all(
+                          color: cream.withValues(alpha: 0.2),
+                        ),
+                      ),
+                      child: const DwaGlyphIcon(
+                        glyph: DwaGlyph.agenda,
+                        size: 18,
+                        color: DwaColors.apricot,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _agendaMonthLabel(today).toUpperCase(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: DwaColors.apricot,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.1,
+                              height: 1.15,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitle,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: cream.withValues(alpha: 0.88),
+                              height: 1.3,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (inlineToggle) ...[
+                      const SizedBox(width: 10),
+                      toggle,
+                    ],
+                  ],
+                ),
+              ),
+              if (!inlineToggle)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(10, 8, 10, showPast ? 8 : 0),
+                  child: toggle,
+                ),
+              if (!showPast)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 7, 10, 8),
+                  child: _AgendaDateStrip(
+                    today: today,
+                    days: days,
+                    selectedDay: selectedDay,
+                    countFor: countFor,
+                    onSelected: onDaySelected,
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
 /// "Toutes" plus one day chip per visible date.
 class _AgendaDateStrip extends StatelessWidget {
   const _AgendaDateStrip({
+    required this.today,
     required this.days,
     required this.selectedDay,
     required this.countFor,
     required this.onSelected,
   });
 
+  final DateTime today;
   final List<DateTime> days;
   final DateTime? selectedDay;
   final int Function(DateTime day) countFor;
@@ -258,8 +412,8 @@ class _AgendaDateStrip extends StatelessWidget {
               padding: const EdgeInsets.only(left: 6),
               child: _AgendaDayChip(
                 day: day,
-                selected:
-                    selectedDay != null && isSameDay(selectedDay!, day),
+                today: today,
+                selected: selectedDay != null && isSameDay(selectedDay!, day),
                 count: countFor(day),
                 onTap: () => onSelected(day),
               ),
@@ -273,12 +427,14 @@ class _AgendaDateStrip extends StatelessWidget {
 class _AgendaDayChip extends StatelessWidget {
   const _AgendaDayChip({
     required this.day,
+    required this.today,
     required this.selected,
     required this.count,
     required this.onTap,
   });
 
   final DateTime day;
+  final DateTime today;
   final bool selected;
   final int count;
   final VoidCallback onTap;
@@ -286,8 +442,19 @@ class _AgendaDayChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isToday = isSameDay(day, today);
     final foreground = selected ? DwaColors.onPrimary : DwaColors.ink;
-    final muted = selected ? DwaColors.onPrimary : DwaColors.inkMuted;
+    final muted = selected
+        ? DwaColors.apricot
+        : isToday
+        ? DwaColors.primary
+        : DwaColors.inkMuted;
+    final countColor = selected
+        ? DwaColors.apricot
+        : count > 0
+        ? DwaColors.primary
+        : Colors.transparent;
+    final motion = DwaMotion.resolve(context, DwaMotion.fast);
     return Semantics(
       button: true,
       selected: selected,
@@ -298,14 +465,23 @@ class _AgendaDayChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(DwaRadius.md),
         onTap: onTap,
         child: AnimatedContainer(
-          duration: DwaMotion.fast,
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          duration: motion,
+          curve: DwaMotion.curve,
+          constraints: const BoxConstraints(minWidth: 52, minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
           decoration: BoxDecoration(
-            color: selected ? DwaColors.primary : DwaColors.surface,
+            color: selected
+                ? DwaColors.primary
+                : isToday
+                ? DwaColors.primarySoft.withValues(alpha: 0.6)
+                : DwaColors.surface,
             borderRadius: BorderRadius.circular(DwaRadius.md),
             border: Border.all(
-              color: selected ? DwaColors.primary : DwaColors.border,
+              color: selected
+                  ? DwaColors.primary
+                  : isToday
+                  ? DwaColors.primary.withValues(alpha: 0.42)
+                  : DwaColors.border,
             ),
           ),
           child: Column(
@@ -316,26 +492,28 @@ class _AgendaDayChip extends StatelessWidget {
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: muted,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: 0.5,
+                  letterSpacing: 0.6,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 '${day.day}',
                 style: theme.textTheme.titleMedium?.copyWith(
+                  fontFamily: DwaFonts.display,
                   color: foreground,
                   fontWeight: FontWeight.w700,
+                  height: 1.1,
                 ),
               ),
               const SizedBox(height: 4),
-              Container(
-                width: 5,
-                height: 5,
+              AnimatedContainer(
+                duration: motion,
+                curve: DwaMotion.curve,
+                width: 12,
+                height: 3,
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: count > 0
-                      ? (selected ? DwaColors.onPrimary : DwaColors.primary)
-                      : Colors.transparent,
+                  color: countColor,
+                  borderRadius: BorderRadius.circular(DwaRadius.pill),
                 ),
               ),
             ],
@@ -360,30 +538,101 @@ class _AgendaDayHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final title = _agendaDayTitle(date, today);
+    final todayText = _todayLabel(date);
+    final secondary = title == todayText ? null : todayText;
+    final isToday = isSameDay(date, today);
+    final isPast = date.isBefore(dateOnly(today));
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Expanded(
-          child: Text(
-            _agendaDayTitle(date, today),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
+        Container(
+          width: 42,
+          height: 42,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: isToday
+                ? DwaColors.primary
+                : isPast
+                ? DwaColors.surfaceMuted
+                : DwaColors.surface,
+            borderRadius: BorderRadius.circular(DwaRadius.md),
+            border: Border.all(
+              color: isToday
+                  ? DwaColors.primary
+                  : isPast
+                  ? DwaColors.border
+                  : DwaColors.primary.withValues(alpha: 0.35),
+            ),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Padding(
+              padding: const EdgeInsets.all(6),
+              child: Text(
+                '${date.day}',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontFamily: DwaFonts.display,
+                  color: isToday
+                      ? DwaColors.onPrimary
+                      : isPast
+                      ? DwaColors.inkMuted
+                      : DwaColors.primary,
+                  fontWeight: FontWeight.w700,
+                  height: 1,
+                ),
+              ),
             ),
           ),
         ),
-        const SizedBox(width: DwaSpacing.xs),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          decoration: BoxDecoration(
-            color: DwaColors.surfaceMuted,
-            borderRadius: BorderRadius.circular(DwaRadius.pill),
-          ),
-          child: Text(
-            '$count',
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: DwaColors.inkMuted,
-            ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: DwaSpacing.xs),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: DwaColors.surfaceMuted,
+                      borderRadius: BorderRadius.circular(DwaRadius.pill),
+                    ),
+                    child: Text(
+                      '$count',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: DwaColors.inkMuted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (secondary != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  secondary,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: DwaColors.inkMuted,
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
       ],
@@ -391,7 +640,67 @@ class _AgendaDayHeader extends StatelessWidget {
   }
 }
 
-/// "Tous" plus one chip per family member, horizontally scrollable.
+/// Vertical rail node linking the appointments of a single day.
+class _AgendaTimelineEntry extends StatelessWidget {
+  const _AgendaTimelineEntry({
+    required this.appointment,
+    required this.now,
+    required this.isLast,
+    required this.child,
+  });
+
+  final Appointment appointment;
+  final DateTime now;
+  final bool isLast;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final isPast = appointment.scheduledAt.isBefore(now);
+    final isToday = isSameDay(appointment.scheduledAt, now);
+    final color = isPast
+        ? DwaColors.inkFaint
+        : isToday
+        ? AppColors.warning
+        : DwaColors.primary;
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 18,
+            child: Column(
+              children: [
+                const SizedBox(height: 22),
+                DwaTimelineMarker(
+                  color: color,
+                  filled: isToday,
+                  icon: isToday ? Icons.today_outlined : null,
+                ),
+                if (!isLast) ...[
+                  const SizedBox(height: 5),
+                  Expanded(
+                    child: Container(width: 1.5, color: DwaColors.border),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: isLast ? 16 : 10),
+              child: child,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Whole-household scope plus one chip per family member, horizontally
+/// scrollable.
 class _AgendaMemberFilter extends StatelessWidget {
   const _AgendaMemberFilter({
     required this.members,
@@ -405,14 +714,13 @@ class _AgendaMemberFilter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
           ChoiceChip(
             key: const Key('agenda-member-all'),
-            label: const Text('Tous'),
+            label: const Text('Tout le foyer'),
             selected: selectedId == null,
             onSelected: (_) => onSelected(null),
           ),
@@ -421,15 +729,10 @@ class _AgendaMemberFilter extends StatelessWidget {
               padding: const EdgeInsets.only(left: DwaSpacing.xs),
               child: ChoiceChip(
                 key: Key('agenda-member-${member.id}'),
-                avatar: CircleAvatar(
-                  radius: 9,
-                  backgroundColor: member.colorValue == null
-                      ? theme.colorScheme.primary
-                      : Color(member.colorValue!),
-                  child: Text(
-                    member.name.characters.first.toUpperCase(),
-                    style: const TextStyle(fontSize: 9, color: Colors.white),
-                  ),
+                avatar: DwaMemberAvatar(
+                  name: member.name,
+                  colorValue: member.colorValue,
+                  size: 20,
                 ),
                 label: Text(member.name),
                 selected: selectedId == member.id,
@@ -463,18 +766,18 @@ class _AppointmentCard extends ConsumerWidget {
     final status = isPast
         ? 'Passé'
         : isToday
-            ? 'Aujourd’hui'
-            : 'À venir';
+        ? 'Aujourd’hui'
+        : 'À venir';
     final tone = isPast
         ? DwaStatusTone.neutral
         : isToday
-            ? DwaStatusTone.warning
-            : DwaStatusTone.primary;
+        ? DwaStatusTone.warning
+        : DwaStatusTone.primary;
     final accent = isPast
         ? DwaColors.inkFaint
         : isToday
-            ? AppColors.warning
-            : DwaColors.primary;
+        ? AppColors.warning
+        : DwaColors.primary;
     final location = appointment.location?.trim() ?? '';
     final notes = appointment.notes?.trim() ?? '';
 
@@ -488,11 +791,11 @@ class _AppointmentCard extends ConsumerWidget {
           border: Border(left: BorderSide(color: accent, width: 4)),
         ),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(
+          padding: EdgeInsets.fromLTRB(
             DwaSpacing.sm,
             DwaSpacing.sm,
             DwaSpacing.sm,
-            DwaSpacing.xs,
+            canManage ? DwaSpacing.xxs : DwaSpacing.xs,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -501,15 +804,18 @@ class _AppointmentCard extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    width: 54,
-                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    width: 56,
+                    padding: const EdgeInsets.symmetric(vertical: 9),
                     decoration: BoxDecoration(
                       color: isPast
                           ? DwaColors.surfaceStrong
                           : isToday
-                              ? AppColors.warningSurface
-                              : DwaColors.primarySoft,
+                          ? AppColors.warningSurface
+                          : DwaColors.primarySoft,
                       borderRadius: BorderRadius.circular(DwaRadius.md),
+                      border: Border.all(
+                        color: accent.withValues(alpha: 0.2),
+                      ),
                     ),
                     child: Column(
                       children: [
@@ -518,16 +824,18 @@ class _AppointmentCard extends ConsumerWidget {
                           child: Text(
                             _timeLabel(appointment.scheduledAt),
                             style: theme.textTheme.titleSmall?.copyWith(
+                              fontFamily: DwaFonts.display,
                               color: accent,
                               fontWeight: FontWeight.w700,
+                              height: 1.05,
                             ),
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        Icon(
-                          isPast
-                              ? Icons.event_busy_outlined
-                              : Icons.event_available_outlined,
+                        const SizedBox(height: 3),
+                        DwaGlyphIcon(
+                          glyph: isPast
+                              ? DwaGlyph.history
+                              : DwaGlyph.agenda,
                           size: 14,
                           color: accent,
                         ),
@@ -562,13 +870,13 @@ class _AppointmentCard extends ConsumerWidget {
                               icon: isPast
                                   ? Icons.history
                                   : isToday
-                                      ? Icons.today_outlined
-                                      : Icons.upcoming_outlined,
+                                  ? Icons.today_outlined
+                                  : Icons.upcoming_outlined,
                             ),
                           ],
                         ),
                         if (location.isNotEmpty) ...[
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 5),
                           _AppointmentMeta(
                             icon: Icons.place_outlined,
                             text: location,
@@ -587,7 +895,11 @@ class _AppointmentCard extends ConsumerWidget {
                 ],
               ),
               if (canManage) ...[
-                const SizedBox(height: DwaSpacing.xs),
+                const SizedBox(height: DwaSpacing.xxs),
+                Divider(
+                  height: 1,
+                  color: DwaColors.border.withValues(alpha: 0.7),
+                ),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
@@ -614,18 +926,15 @@ class _AppointmentCard extends ConsumerWidget {
   }
 
   Future<void> _edit(BuildContext context, WidgetRef ref) {
-    return _openAppointmentEditor(
-      context,
-      ref,
-      appointment: appointment,
-    );
+    return _openAppointmentEditor(context, ref, appointment: appointment);
   }
 
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
     final confirmed = await showDwaConfirmDialog(
       context,
       title: 'Supprimer ce rendez-vous ?',
-      message: '${appointment.title} — '
+      message:
+          '${appointment.title} — '
           '${_fmtDateTime(appointment.scheduledAt)}',
       confirmLabel: 'Supprimer',
       destructive: true,
@@ -705,19 +1014,14 @@ Future<void> _openAppointmentEditor(
   await Navigator.of(context).push<void>(
     MaterialPageRoute<void>(
       fullscreenDialog: true,
-      builder: (_) => _AppointmentEditorPage(
-        people: choices,
-        appointment: appointment,
-      ),
+      builder: (_) =>
+          _AppointmentEditorPage(people: choices, appointment: appointment),
     ),
   );
 }
 
 class _AppointmentEditorPage extends ConsumerStatefulWidget {
-  const _AppointmentEditorPage({
-    required this.people,
-    this.appointment,
-  });
+  const _AppointmentEditorPage({required this.people, this.appointment});
 
   final List<_PersonChoice> people;
   final Appointment? appointment;
@@ -750,11 +1054,13 @@ class _AppointmentEditorPageState
       _personKey = widget.people.first.key;
     }
     _titleController = TextEditingController(text: appointment?.title ?? '');
-    _locationController =
-        TextEditingController(text: appointment?.location ?? '');
+    _locationController = TextEditingController(
+      text: appointment?.location ?? '',
+    );
     _notesController = TextEditingController(text: appointment?.notes ?? '');
     final now = ref.read(clockProvider).now();
-    _when = appointment?.scheduledAt ??
+    _when =
+        appointment?.scheduledAt ??
         DateTime(now.year, now.month, now.day + 1, 10);
   }
 
@@ -813,8 +1119,9 @@ class _AppointmentEditorPageState
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _saving = true);
     try {
-      final person =
-          widget.people.firstWhere((choice) => choice.key == _personKey);
+      final person = widget.people.firstWhere(
+        (choice) => choice.key == _personKey,
+      );
       final memberId = await _resolveMemberId(ref, person);
       final repository = ref.read(pillboxRepositoryProvider);
       final appointment = widget.appointment;
@@ -850,15 +1157,13 @@ class _AppointmentEditorPageState
     final theme = Theme.of(context);
     final today = ref.watch(todayProvider);
     final isToday = isSameDay(_when, today);
-    final isPast = _when.isBefore(
-      DateTime(today.year, today.month, today.day),
-    );
+    final isPast = _when.isBefore(DateTime(today.year, today.month, today.day));
     final whenHint = isToday
         ? 'Rendez-vous aujourd’hui.'
         : isPast
-            ? 'Ce rendez-vous est déjà passé : il restera consultable dans '
-                'l’onglet « Passés ».'
-            : 'Rendez-vous prévu le ${_fmtDate(_when)}.';
+        ? 'Ce rendez-vous est déjà passé : il restera consultable dans '
+              'l’onglet « Passés ».'
+        : 'Rendez-vous prévu le ${_fmtDate(_when)}.';
 
     return Scaffold(
       appBar: AppBar(
@@ -886,7 +1191,7 @@ class _AppointmentEditorPageState
             Text(
               _isEditing
                   ? 'Ajustez l’objet, la date ou les informations de ce '
-                      'rendez-vous.'
+                        'rendez-vous.'
                   : 'Planifiez un rendez-vous pour un membre du foyer.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: DwaColors.inkMuted,
@@ -1030,8 +1335,7 @@ class _AppointmentEditorPageState
             children: [
               Expanded(
                 child: OutlinedButton(
-                  onPressed:
-                      _saving ? null : () => Navigator.of(context).pop(),
+                  onPressed: _saving ? null : () => Navigator.of(context).pop(),
                   child: const Text(
                     'Annuler',
                     maxLines: 1,
@@ -1102,7 +1406,9 @@ class _NextAppointmentCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final now = ref.watch(clockProvider).now();
     final all = ref.watch(appointmentsProvider).asData?.value ?? const [];
-    final next = all.where((item) => !item.scheduledAt.isBefore(now)).firstOrNull;
+    final next = all
+        .where((item) => !item.scheduledAt.isBefore(now))
+        .firstOrNull;
     if (next == null) return const SizedBox.shrink();
     final members = ref.watch(membersProvider).asData?.value ?? const [];
     final member =
@@ -1112,16 +1418,22 @@ class _NextAppointmentCard extends ConsumerWidget {
       child: DwaCard(
         onTap: onOpen,
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              width: 44,
-              height: 44,
+              width: 46,
+              height: 46,
+              alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: DwaColors.primarySoft,
                 borderRadius: BorderRadius.circular(DwaRadius.md),
+                border: Border.all(
+                  color: DwaColors.primary.withValues(alpha: 0.18),
+                ),
               ),
-              child: const Icon(
-                Icons.event_outlined,
+              child: const DwaGlyphIcon(
+                glyph: DwaGlyph.agenda,
+                size: 22,
                 color: DwaColors.onPrimarySoft,
               ),
             ),
@@ -1132,19 +1444,24 @@ class _NextAppointmentCard extends ConsumerWidget {
                 children: [
                   Text(
                     'Prochain rendez-vous',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: DwaColors.inkMuted,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: DwaColors.editorial,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.7,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 3),
                   Text(
                     next.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleSmall,
                   ),
+                  const SizedBox(height: 2),
                   Text(
-                    '$member • ${_fmtDateTime(next.scheduledAt)}',
+                    member.trim().isEmpty
+                        ? _fmtDateTime(next.scheduledAt)
+                        : '$member • ${_fmtDateTime(next.scheduledAt)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
@@ -1155,7 +1472,14 @@ class _NextAppointmentCard extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: DwaSpacing.xs),
-            const Icon(Icons.chevron_right, color: DwaColors.inkMuted),
+            const Padding(
+              padding: EdgeInsets.only(top: 10),
+              child: Icon(
+                Icons.chevron_right,
+                size: 20,
+                color: DwaColors.inkMuted,
+              ),
+            ),
           ],
         ),
       ),

@@ -53,7 +53,8 @@ class _InventoryViewState extends ConsumerState<_InventoryView> {
             DwaPageHeader(
               overline: 'Stock du foyer',
               title: 'Inventaire',
-              subtitle: 'Suivez les quantités, les seuils et les dates de '
+              subtitle:
+                  'Suivez les quantités, les seuils et les dates de '
                   'péremption.',
               trailing: DwaStatus(
                 label: '${stats.total} produit${stats.total > 1 ? 's' : ''}',
@@ -150,15 +151,10 @@ class _InventoryViewState extends ConsumerState<_InventoryView> {
                   medicine: medicine,
                   canManage: canManage,
                   onEdit: canManage
-                      ? () => _openMedicineEditor(
-                            context,
-                            medicine: medicine,
-                          )
+                      ? () => _openMedicineEditor(context, medicine: medicine)
                       : null,
-                  onDeleted: () => showDwaSnack(
-                    context,
-                    '« ${medicine.name} » supprimé.',
-                  ),
+                  onDeleted: () =>
+                      showDwaSnack(context, '« ${medicine.name} » supprimé.'),
                 ),
                 const SizedBox(height: 10),
               ],
@@ -178,7 +174,6 @@ class _InventorySummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final items = <Widget>[
       if (stats.expired > 0)
         DwaStatus(
@@ -188,7 +183,8 @@ class _InventorySummary extends StatelessWidget {
         ),
       if (stats.expiringSoon > 0)
         DwaStatus(
-          label: '${stats.expiringSoon} bientôt périmé'
+          label:
+              '${stats.expiringSoon} bientôt périmé'
               '${stats.expiringSoon > 1 ? 's' : ''}',
           tone: DwaStatusTone.warning,
           icon: Icons.warning_amber,
@@ -219,12 +215,7 @@ class _InventorySummary extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'À surveiller',
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: DwaColors.inkMuted,
-            ),
-          ),
+          DwaCardHeader(title: 'À surveiller'),
           const SizedBox(height: DwaSpacing.xs),
           Wrap(
             spacing: DwaSpacing.xs,
@@ -254,20 +245,23 @@ class _InventoryEmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     if (filtered) {
       return DwaEmptyState(
-        icon: Icons.search_off,
+        illustration: DwaIllustrationKind.searchEmpty,
+        plateCaption: 'Pl. II · Recherche',
         title: 'Aucun résultat',
-        message: 'Aucun médicament ne correspond à cette recherche ou à ce '
+        message:
+            'Aucun médicament ne correspond à cette recherche ou à ce '
             'filtre. Essayez une autre recherche.',
         actionLabel: 'Effacer les filtres',
         onAction: onClearFilters,
       );
     }
     return DwaEmptyState(
-      icon: Icons.inventory_2_outlined,
+      illustration: DwaIllustrationKind.medicineCabinet,
+      plateCaption: 'Pl. I · Armoire à pharmacie',
       title: canManage ? 'Votre inventaire est vide' : 'Aucun médicament',
       message: canManage
           ? 'Ajoutez un premier médicament pour suivre les quantités, le seuil '
-              'd’alerte et la date de péremption.'
+                'd’alerte et la date de péremption.'
           : 'Le responsable du foyer n’a pas encore ajouté de médicament.',
       actionLabel: canManage ? 'Ajouter le premier médicament' : null,
       onAction: canManage ? onAdd : null,
@@ -298,22 +292,23 @@ class _MedicineCard extends ConsumerWidget {
     final stockTone = medicine.isOutOfStock
         ? DwaStatusTone.danger
         : medicine.isLowStock
-            ? DwaStatusTone.warning
-            : DwaStatusTone.success;
+        ? DwaStatusTone.warning
+        : DwaStatusTone.success;
     final stockLabel = medicine.isOutOfStock
         ? 'Rupture'
         : medicine.isLowStock
-            ? 'Stock faible'
-            : 'En stock';
+        ? 'Stock faible'
+        : 'En stock';
     // The leading accent highlights the most urgent situation on the card.
     final accent = switch (status) {
       ExpiryStatus.expired => AppColors.danger,
       ExpiryStatus.expiringSoon => AppColors.warning,
-      _ => medicine.isOutOfStock
-          ? AppColors.danger
-          : medicine.isLowStock
-              ? AppColors.warning
-              : Colors.transparent,
+      _ =>
+        medicine.isOutOfStock
+            ? AppColors.danger
+            : medicine.isLowStock
+            ? AppColors.warning
+            : Colors.transparent,
     };
 
     final card = DwaCard(
@@ -345,9 +340,13 @@ class _MedicineCard extends ConsumerWidget {
                       decoration: BoxDecoration(
                         color: visual.surface,
                         borderRadius: BorderRadius.circular(DwaRadius.md),
+                        border: Border.all(
+                          color: visual.color.withValues(alpha: 0.22),
+                        ),
                       ),
-                      child: Icon(
-                        Icons.medication_outlined,
+                      child: DwaGlyphIcon(
+                        glyph: DwaGlyph.inventory,
+                        size: 22,
                         color: visual.color,
                       ),
                     ),
@@ -364,13 +363,46 @@ class _MedicineCard extends ConsumerWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${medicine.categoryName ?? 'Général'} • '
-                          'Exp. ${_fmtDate(medicine.expiryDate)}',
+                          (medicine.categoryName ?? '').trim().isEmpty
+                              ? 'Général'
+                              : medicine.categoryName!,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: DwaColors.inkMuted,
                           ),
-                          maxLines: 2,
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.event_outlined,
+                              size: 13,
+                              color: status == ExpiryStatus.valid ||
+                                      status == ExpiryStatus.noExpiry
+                                  ? DwaColors.inkFaint
+                                  : visual.color,
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                'Exp. ${_fmtDate(medicine.expiryDate)}',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: status == ExpiryStatus.valid ||
+                                          status == ExpiryStatus.noExpiry
+                                      ? DwaColors.inkMuted
+                                      : visual.color,
+                                  fontWeight:
+                                      status == ExpiryStatus.expired ||
+                                          status == ExpiryStatus.expiringSoon
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -410,6 +442,11 @@ class _MedicineCard extends ConsumerWidget {
                   if (canManage) ...[
                     _QuantityStepper(
                       quantity: medicine.quantity,
+                      color: medicine.isOutOfStock
+                          ? AppColors.danger
+                          : medicine.isLowStock
+                          ? AppColors.warning
+                          : DwaColors.ink,
                       onChanged: (delta) async {
                         try {
                           await ref
@@ -448,7 +485,8 @@ class _MedicineCard extends ConsumerWidget {
       confirmDismiss: (_) => showDwaConfirmDialog(
         context,
         title: 'Supprimer ce médicament ?',
-        message: '« ${medicine.name} » sera retiré du foyer, ainsi que ses '
+        message:
+            '« ${medicine.name} » sera retiré du foyer, ainsi que ses '
             'rappels associés.',
         confirmLabel: 'Supprimer',
         destructive: true,
@@ -480,14 +518,25 @@ class _MedicineCard extends ConsumerWidget {
 }
 
 class _QuantityStepper extends StatelessWidget {
-  const _QuantityStepper({required this.quantity, required this.onChanged});
+  const _QuantityStepper({
+    required this.quantity,
+    required this.onChanged,
+    this.color,
+  });
 
   final int quantity;
   final ValueChanged<int> onChanged;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final motion = DwaMotion.resolve(context, DwaMotion.fast);
+    final baseStyle =
+        (theme.textTheme.titleSmall ?? const TextStyle()).copyWith(
+          fontWeight: FontWeight.w700,
+          color: color ?? DwaColors.ink,
+        );
     return Container(
       decoration: BoxDecoration(
         color: DwaColors.surfaceMuted,
@@ -503,10 +552,26 @@ class _QuantityStepper extends StatelessWidget {
             onPressed: quantity > 0 ? () => onChanged(-1) : null,
             icon: const Icon(Icons.remove, size: 18),
           ),
-          Text(
-            '$quantity',
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
+          Semantics(
+            liveRegion: true,
+            label: 'Quantité : $quantity',
+            child: ExcludeSemantics(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 20),
+                child: Center(
+                  child: TweenAnimationBuilder<int>(
+                    tween: IntTween(end: quantity),
+                    duration: motion,
+                    curve: DwaMotion.curve,
+                    builder: (context, value, _) => AnimatedDefaultTextStyle(
+                      duration: motion,
+                      curve: DwaMotion.curve,
+                      style: baseStyle,
+                      child: Text('$value'),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
           IconButton(
@@ -570,11 +635,7 @@ class _InventorySkeleton extends StatelessWidget {
         const SizedBox(height: DwaSpacing.md),
         const DwaSkeletonBlock(height: 52, radius: DwaRadius.md),
         const SizedBox(height: DwaSpacing.sm),
-        const DwaSkeletonBlock(
-          width: 300,
-          height: 32,
-          radius: DwaRadius.pill,
-        ),
+        const DwaSkeletonBlock(width: 300, height: 32, radius: DwaRadius.pill),
         const SizedBox(height: DwaSpacing.lg),
         for (var i = 0; i < 4; i++) ...[
           const DwaSkeletonBlock(height: 136, radius: DwaRadius.lg),
@@ -590,10 +651,7 @@ class _InventorySkeleton extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 /// Opens the full-screen medicine form, for creation or edition.
-Future<void> _openMedicineEditor(
-  BuildContext context, {
-  Medicine? medicine,
-}) {
+Future<void> _openMedicineEditor(BuildContext context, {Medicine? medicine}) {
   return Navigator.of(context).push<void>(
     MaterialPageRoute<void>(
       fullscreenDialog: true,
@@ -635,7 +693,8 @@ class _MedicineFormPageState extends ConsumerState<_MedicineFormPage> {
     _thresholdController = TextEditingController(
       text: '${medicine?.lowStockThreshold ?? 3}',
     );
-    _expiryDate = medicine?.expiryDate ??
+    _expiryDate =
+        medicine?.expiryDate ??
         (medicine == null
             ? DateTime.now().add(const Duration(days: 60))
             : null);
@@ -711,15 +770,14 @@ class _MedicineFormPageState extends ConsumerState<_MedicineFormPage> {
   /// Asks for a category name, stores it and returns it, so it becomes one
   /// of the options for every next medicine.
   Future<Category?> _askNewCategory() async {
-    final name = await showDialog<String>(
+    final name = await showDwaDialog<String>(
       context: context,
       builder: (_) => DwaTextInputDialog(
         title: 'Nouvelle catégorie',
         label: 'Nom de la catégorie',
         confirmLabel: 'Ajouter',
-        validator: (value) => value.trim().isEmpty
-            ? 'Indiquez le nom de la catégorie.'
-            : null,
+        validator: (value) =>
+            value.trim().isEmpty ? 'Indiquez le nom de la catégorie.' : null,
       ),
     );
     if (name == null || name.isEmpty) return null;
@@ -742,8 +800,7 @@ class _MedicineFormPageState extends ConsumerState<_MedicineFormPage> {
       controller: _quantityController,
       keyboardType: TextInputType.number,
       textInputAction: TextInputAction.next,
-      validator: (value) =>
-          _validateCount(value, label: 'La quantité'),
+      validator: (value) => _validateCount(value, label: 'La quantité'),
       decoration: const InputDecoration(
         labelText: 'Quantité',
         prefixIcon: Icon(Icons.numbers),
@@ -753,8 +810,7 @@ class _MedicineFormPageState extends ConsumerState<_MedicineFormPage> {
       controller: _thresholdController,
       keyboardType: TextInputType.number,
       textInputAction: TextInputAction.done,
-      validator: (value) =>
-          _validateCount(value, label: 'Le seuil'),
+      validator: (value) => _validateCount(value, label: 'Le seuil'),
       decoration: const InputDecoration(
         labelText: 'Seuil faible',
         prefixIcon: Icon(Icons.speed_outlined),
@@ -916,8 +972,7 @@ class _MedicineFormPageState extends ConsumerState<_MedicineFormPage> {
                       ),
                       if (_expiryDate != null)
                         TextButton(
-                          onPressed: () =>
-                              setState(() => _expiryDate = null),
+                          onPressed: () => setState(() => _expiryDate = null),
                           child: const Text('Retirer la date'),
                         ),
                     ],
@@ -953,8 +1008,7 @@ class _MedicineFormPageState extends ConsumerState<_MedicineFormPage> {
             children: [
               Expanded(
                 child: OutlinedButton(
-                  onPressed:
-                      _saving ? null : () => Navigator.of(context).pop(),
+                  onPressed: _saving ? null : () => Navigator.of(context).pop(),
                   child: const Text(
                     'Annuler',
                     maxLines: 1,

@@ -82,8 +82,9 @@ class _PharmaciesViewState extends ConsumerState<_PharmaciesView> {
         ];
         // Keep the original display cap, applied to the already ordered list.
         final shown = ordered.take(_maxPharmaciesShown).toList();
-        final onDuty =
-            shown.where((p) => activeMarks.containsKey(pharmacyKey(p))).toList();
+        final onDuty = shown
+            .where((p) => activeMarks.containsKey(pharmacyKey(p)))
+            .toList();
         final ordinary = shown
             .where((p) => !activeMarks.containsKey(pharmacyKey(p)))
             .toList();
@@ -92,13 +93,15 @@ class _PharmaciesViewState extends ConsumerState<_PharmaciesView> {
         return LayoutBuilder(
           builder: (context, constraints) {
             final wide = constraints.maxWidth > 1040;
-            final gutter =
-                wide ? (constraints.maxWidth - 1000) / 2 : DwaSpacing.screen;
+            final gutter = wide
+                ? (constraints.maxWidth - 1000) / 2
+                : DwaSpacing.screen;
             final contentWidth = constraints.maxWidth - gutter * 2;
             final columns = contentWidth >= 840 ? 2 : 1;
             const gap = DwaSpacing.sm;
-            final cardWidth =
-                columns == 1 ? contentWidth : (contentWidth - gap) / 2;
+            final cardWidth = columns == 1
+                ? contentWidth
+                : (contentWidth - gap) / 2;
 
             Widget grid(List<Pharmacy> items, {required bool onDuty}) {
               return Wrap(
@@ -114,11 +117,7 @@ class _PharmaciesViewState extends ConsumerState<_PharmaciesView> {
                         onDuty: onDuty,
                         mark: activeMarks[pharmacyKey(pharmacy)],
                         isAdmin: isAdmin,
-                        onEditGuard: () => _editGuard(
-                          pharmacy,
-                          marks,
-                          onDuty,
-                        ),
+                        onEditGuard: () => _editGuard(pharmacy, marks, onDuty),
                       ),
                     ),
                 ],
@@ -127,17 +126,13 @@ class _PharmaciesViewState extends ConsumerState<_PharmaciesView> {
 
             return ListView(
               key: const Key('pharmacy-list'),
-              padding: EdgeInsets.fromLTRB(
-                gutter,
-                DwaSpacing.xs,
-                gutter,
-                96,
-              ),
+              padding: EdgeInsets.fromLTRB(gutter, DwaSpacing.xs, gutter, 96),
               children: [
                 DwaPageHeader(
                   overline: 'Annuaire · ${shown.length} pharmacies',
                   title: 'Pharmacies',
-                  subtitle: 'Pharmacies issues d’OpenStreetMap (© contributeurs '
+                  subtitle:
+                      'Pharmacies issues d’OpenStreetMap (© contributeurs '
                       'OpenStreetMap, licence ODbL). Les gardes changent chaque '
                       'jour : vérifiez-les avant de vous déplacer.',
                   trailing: Row(
@@ -195,20 +190,42 @@ class _PharmaciesViewState extends ConsumerState<_PharmaciesView> {
                   },
                 ),
                 const SizedBox(height: DwaSpacing.md),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        _resultLabel(ordered.length),
-                        style: theme.textTheme.titleSmall,
-                      ),
-                    ),
-                    if (hasFilters)
-                      TextButton(
-                        onPressed: _clearFilters,
-                        child: const Text('Réinitialiser'),
-                      ),
-                  ],
+                LayoutBuilder(
+                  builder: (context, resultConstraints) {
+                    final stacked =
+                        hasFilters &&
+                        (resultConstraints.maxWidth < 220 ||
+                            MediaQuery.textScalerOf(context).scale(1) > 1.3);
+                    final label = Text(
+                      _resultLabel(ordered.length),
+                      style: theme.textTheme.titleSmall,
+                    );
+                    final clear = hasFilters
+                        ? TextButton(
+                            onPressed: _clearFilters,
+                            child: const Text('Réinitialiser'),
+                          )
+                        : null;
+                    if (stacked) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          label,
+                          if (clear != null)
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: clear,
+                            ),
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(child: label),
+                        ?clear,
+                      ],
+                    );
+                  },
                 ),
                 if (hidden > 0) ...[
                   const SizedBox(height: DwaSpacing.xxs),
@@ -223,17 +240,23 @@ class _PharmaciesViewState extends ConsumerState<_PharmaciesView> {
                 const SizedBox(height: DwaSpacing.xs),
                 if (shown.isEmpty)
                   DwaEmptyState(
-                    icon: Icons.local_pharmacy_outlined,
+                    illustration: hasFilters
+                        ? DwaIllustrationKind.searchEmpty
+                        : DwaIllustrationKind.pharmacy,
+                    plateCaption: hasFilters
+                        ? 'Pl. · Recherche'
+                        : 'Pl. IV · Pharmacie',
                     title: hasFilters
                         ? 'Aucune pharmacie trouvée'
                         : 'Annuaire vide',
                     message: hasFilters
                         ? 'Modifiez la recherche ou choisissez une autre '
-                            'ville.'
+                              'ville.'
                         : 'Aucune pharmacie n’est encore chargée. Importez un '
-                            'annuaire vérifié au format DwaBox.',
-                    actionLabel:
-                        hasFilters ? 'Effacer les filtres' : 'Importer un annuaire',
+                              'annuaire vérifié au format DwaBox.',
+                    actionLabel: hasFilters
+                        ? 'Effacer les filtres'
+                        : 'Importer un annuaire',
                     onAction: hasFilters ? _clearFilters : _importJson,
                   )
                 else ...[
@@ -291,8 +314,9 @@ class _PharmaciesViewState extends ConsumerState<_PharmaciesView> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 ListTile(
-                  leading: const Icon(
-                    Icons.local_hospital_outlined,
+                  leading: const DwaGlyphIcon(
+                    glyph: DwaGlyph.pharmacy,
+                    size: 24,
                     color: DwaColors.primary,
                   ),
                   title: Text('${pharmacy.name} est de garde…'),
@@ -301,11 +325,17 @@ class _PharmaciesViewState extends ConsumerState<_PharmaciesView> {
                 const Divider(height: 1),
                 for (final (value, icon, label) in const [
                   ('today', Icons.today_outlined, 'Aujourd’hui'),
-                  ('night', Icons.nights_stay_outlined,
-                      'Cette nuit (jusqu’à demain)'),
+                  (
+                    'night',
+                    Icons.nights_stay_outlined,
+                    'Cette nuit (jusqu’à demain)',
+                  ),
                   ('week', Icons.date_range_outlined, 'Pendant 7 jours'),
-                  ('custom', Icons.edit_calendar_outlined,
-                      'Choisir les dates…'),
+                  (
+                    'custom',
+                    Icons.edit_calendar_outlined,
+                    'Choisir les dates…',
+                  ),
                 ])
                   ListTile(
                     leading: Icon(icon, color: DwaColors.inkMuted),
@@ -349,7 +379,7 @@ class _PharmaciesViewState extends ConsumerState<_PharmaciesView> {
   }
 
   Future<void> _importJson() async {
-    final jsonText = await showDialog<String>(
+    final jsonText = await showDwaDialog<String>(
       context: context,
       builder: (_) => const _ImportPharmaciesDialog(),
     );
@@ -372,7 +402,7 @@ class _PharmaciesViewState extends ConsumerState<_PharmaciesView> {
     try {
       final json = await ref.read(pharmacyRepositoryProvider).exportJson();
       if (!mounted) return;
-      await showDialog<void>(
+      await showDwaDialog<void>(
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: const Text('Export JSON'),
@@ -512,89 +542,112 @@ class _GuardTodayCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    const cream = DwaColors.onPrimary;
     return DwaCard(
-      color: DwaColors.primarySoft,
+      color: DwaColors.primary,
       borderColor: DwaColors.primary,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Stack(
         children: [
-          Row(
+          Positioned(
+            right: -24,
+            bottom: -16,
+            child: IgnorePointer(
+              child: Opacity(
+                opacity: 0.13,
+                child: DwaIllustration(
+                  kind: DwaIllustrationKind.pharmacy,
+                  width: 176,
+                  height: 128,
+                  color: cream,
+                ),
+              ),
+            ),
+          ),
+          Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: DwaColors.surface,
-                  borderRadius: BorderRadius.circular(DwaRadius.md),
-                ),
-                child: const Icon(
-                  Icons.local_hospital_outlined,
-                  size: 20,
-                  color: DwaColors.primary,
-                ),
-              ),
-              const SizedBox(width: DwaSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'De garde aujourd’hui',
-                      style: theme.textTheme.titleMedium,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: cream.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(DwaRadius.md),
+                      border: Border.all(color: cream.withValues(alpha: 0.22)),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      marks.isEmpty
-                          ? (isAdmin
-                              ? 'Aucune pharmacie marquée. Vérifiez la garde, '
-                                  'puis touchez « De garde » sur la pharmacie : '
-                                  'tout le foyer la verra.'
-                              : 'Aucune pharmacie marquée par l’administrateur '
-                                  'du foyer.')
-                          : 'Ces pharmacies sont marquées par le foyer. '
-                              'Confirmez toujours la garde par téléphone.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: DwaColors.onPrimarySoft,
-                        height: 1.4,
-                      ),
+                    child: const DwaGlyphIcon(
+                      glyph: DwaGlyph.pharmacy,
+                      size: 21,
+                      color: DwaColors.apricot,
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: DwaSpacing.sm),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'De garde aujourd’hui',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: cream,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          marks.isEmpty
+                              ? (isAdmin
+                                    ? 'Aucune pharmacie marquée. Vérifiez la garde, '
+                                          'puis touchez « De garde » sur la pharmacie : '
+                                          'tout le foyer la verra.'
+                                    : 'Aucune pharmacie marquée par l’administrateur '
+                                          'du foyer.')
+                              : 'Ces pharmacies sont marquées par le foyer. '
+                                    'Confirmez toujours la garde par téléphone.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: cream.withValues(alpha: 0.84),
+                            height: 1.45,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
+              if (marks.isNotEmpty) ...[
+                const SizedBox(height: DwaSpacing.sm),
+                for (final mark in marks)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Padding(
+                          padding: EdgeInsets.only(top: 2),
+                          child: Icon(
+                            Icons.check_circle_outline,
+                            size: 16,
+                            color: DwaColors.apricot,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            '${mark.name} — ${mark.city}, jusqu’au '
+                            '${_fmtDate(mark.to)}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: cream,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
             ],
           ),
-          if (marks.isNotEmpty) ...[
-            const SizedBox(height: DwaSpacing.sm),
-            for (final mark in marks)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Padding(
-                      padding: EdgeInsets.only(top: 2),
-                      child: Icon(
-                        Icons.check_circle_outline,
-                        size: 16,
-                        color: DwaColors.primary,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        '${mark.name} — ${mark.city}, jusqu’au '
-                        '${_fmtDate(mark.to)}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: DwaColors.onPrimarySoft,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
         ],
       ),
     );
@@ -606,10 +659,14 @@ class _OnCallSourcesCard extends StatelessWidget {
   const _OnCallSourcesCard();
 
   static final _sources = <(String, Uri)>[
-    ('med.ma — gardes 24h/24 par ville',
-        Uri.parse('https://www.med.ma/pharmacie/garde-24-24')),
-    ('Telecontact — pharmacies de garde',
-        Uri.parse('https://www.telecontact.ma/services/pharmacies-de-garde.html')),
+    (
+      'med.ma — gardes 24h/24 par ville',
+      Uri.parse('https://www.med.ma/pharmacie/garde-24-24'),
+    ),
+    (
+      'Telecontact — pharmacies de garde',
+      Uri.parse('https://www.telecontact.ma/services/pharmacies-de-garde.html'),
+    ),
   ];
 
   @override
@@ -625,23 +682,8 @@ class _OnCallSourcesCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.fact_check_outlined,
-                size: 18,
-                color: DwaColors.inkMuted,
-              ),
-              const SizedBox(width: DwaSpacing.xs),
-              Expanded(
-                child: Text(
-                  'Vérifier les gardes du jour',
-                  style: theme.textTheme.titleSmall,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 2),
+          DwaCardHeader(title: 'Vérifier les gardes du jour'),
+          const SizedBox(height: 4),
           Text(
             'Listes publiées par des annuaires privés (pas de source '
             'officielle ouverte). Confirmez toujours par téléphone.',
@@ -715,16 +757,16 @@ class _PharmacyCard extends StatelessWidget {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: onDuty
-                          ? DwaColors.primary
-                          : DwaColors.surfaceMuted,
+                      color: onDuty ? DwaColors.primary : DwaColors.surface,
                       borderRadius: BorderRadius.circular(DwaRadius.md),
+                      border: Border.all(
+                        color: onDuty ? DwaColors.primary : DwaColors.border,
+                      ),
                     ),
-                    child: Icon(
-                      Icons.local_pharmacy_outlined,
-                      color: onDuty
-                          ? DwaColors.onPrimary
-                          : DwaColors.onPrimarySoft,
+                    child: DwaGlyphIcon(
+                      glyph: DwaGlyph.pharmacy,
+                      size: 23,
+                      color: onDuty ? DwaColors.onPrimary : DwaColors.primary,
                     ),
                   ),
                   const SizedBox(width: DwaSpacing.sm),
@@ -767,7 +809,7 @@ class _PharmacyCard extends StatelessWidget {
                       const DwaStatus(
                         label: 'De garde',
                         tone: DwaStatusTone.success,
-                        icon: Icons.local_hospital_outlined,
+                        icon: Icons.medical_services_outlined,
                       ),
                     if (mark != null)
                       DwaStatus(
@@ -805,28 +847,22 @@ class _PharmacyCard extends StatelessWidget {
                   if (isAdmin)
                     TextButton.icon(
                       onPressed: onEditGuard,
-                      icon: const Icon(
-                        Icons.local_hospital_outlined,
+                      icon: const DwaGlyphIcon(
+                        glyph: DwaGlyph.pharmacy,
                         size: 18,
                       ),
-                      label: Text(
-                        onDuty ? 'Retirer la garde' : 'De garde',
-                      ),
+                      label: Text(onDuty ? 'Retirer la garde' : 'De garde'),
                     ),
                   if (hasPhone && !pharmacy.isSample)
                     TextButton.icon(
-                      onPressed: () => _openExternal(
-                        context,
-                        _telUri(pharmacy.phone),
-                      ),
+                      onPressed: () =>
+                          _openExternal(context, _telUri(pharmacy.phone)),
                       icon: const Icon(Icons.call_outlined, size: 18),
                       label: const Text('Appeler'),
                     ),
                   TextButton.icon(
-                    onPressed: () => _openExternal(
-                      context,
-                      _osmSearchUri(pharmacy),
-                    ),
+                    onPressed: () =>
+                        _openExternal(context, _osmSearchUri(pharmacy)),
                     icon: const Icon(Icons.map_outlined, size: 18),
                     label: const Text('Voir sur la carte'),
                   ),

@@ -587,7 +587,11 @@ class _PharmaciesInfoCard extends StatelessWidget {
     return const DwaCard(
       padding: EdgeInsets.zero,
       child: ListTile(
-        leading: Icon(Icons.local_pharmacy_outlined),
+        leading: DwaGlyphIcon(
+          glyph: DwaGlyph.pharmacy,
+          size: 24,
+          color: DwaColors.primary,
+        ),
         title: Text('Pharmacies de garde'),
         subtitle: Text(
           'Annuaire issu d’OpenStreetMap. Les gardes du jour se vérifient sur '

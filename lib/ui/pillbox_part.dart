@@ -54,21 +54,22 @@ class _PillboxViewState extends ConsumerState<_PillboxView> {
         final perMedicine = <(int, int), List<DoseOccurrence>>{};
         for (final occurrence in all) {
           perMedicine
-              .putIfAbsent(
-                (occurrence.member.id, occurrence.medicine.id),
-                () => [],
-              )
+              .putIfAbsent((
+                occurrence.member.id,
+                occurrence.medicine.id,
+              ), () => [])
               .add(occurrence);
         }
         String detailFor(DoseOccurrence occurrence) {
-          final same = perMedicine[
-              (occurrence.member.id, occurrence.medicine.id)]!;
+          final same =
+              perMedicine[(occurrence.member.id, occurrence.medicine.id)]!;
           final parts = <String>[];
           if (same.length > 1) {
             parts.add('prise ${same.indexOf(occurrence) + 1}/${same.length}');
           }
-          final progress = occurrence.schedule
-              .treatmentProgress(ref.read(todayProvider));
+          final progress = occurrence.schedule.treatmentProgress(
+            ref.read(todayProvider),
+          );
           if (progress != null) {
             parts.add('jour ${progress.day}/${progress.total}');
           }
@@ -78,13 +79,16 @@ class _PillboxViewState extends ConsumerState<_PillboxView> {
         final taken = filtered.where((item) => item.isTaken).length;
         final total = filtered.length;
         final pending = filtered.where((item) => !item.isTaken);
-        final late =
-            pending.where((item) => item.timeMinutes < nowMinutes).length;
+        final late = pending
+            .where((item) => item.timeMinutes < nowMinutes)
+            .length;
         final upcoming = pending.length - late;
 
         final groups = <IntakeSlot, List<DoseOccurrence>>{};
         for (final occurrence in filtered) {
-          groups.putIfAbsent(occurrence.schedule.slot, () => []).add(occurrence);
+          groups
+              .putIfAbsent(occurrence.schedule.slot, () => [])
+              .add(occurrence);
         }
         const orderedSlots = [
           IntakeSlot.matin,
@@ -129,7 +133,7 @@ class _PillboxViewState extends ConsumerState<_PillboxView> {
                 ],
               ),
             ),
-            const SizedBox(height: DwaSpacing.md),
+            const SizedBox(height: DwaSpacing.sm),
             _PillboxProgressCard(
               taken: taken,
               total: total,
@@ -137,7 +141,7 @@ class _PillboxViewState extends ConsumerState<_PillboxView> {
               upcoming: upcoming,
             ),
             if (memberList.isNotEmpty) ...[
-              const SizedBox(height: DwaSpacing.md),
+              const SizedBox(height: DwaSpacing.sm),
               _PillboxMemberFilter(
                 members: memberList,
                 selectedId: _memberId,
@@ -145,27 +149,29 @@ class _PillboxViewState extends ConsumerState<_PillboxView> {
               ),
             ],
             if (!canLog) ...[
-              const SizedBox(height: DwaSpacing.sm),
+              const SizedBox(height: 6),
               const _ReadOnlyBanner(
                 message:
                     'Votre rôle de lecteur ne permet pas d’enregistrer les '
                     'prises.',
               ),
             ],
-            const SizedBox(height: DwaSpacing.sm),
+            const SizedBox(height: 6),
             if (filtered.isEmpty)
               DwaEmptyState(
-                icon: Icons.event_available_outlined,
+                illustration: DwaIllustrationKind.pillbox,
+                plateCaption: 'Pl. III · Pilulier',
                 title: 'Aucune prise prévue',
                 message: all.isEmpty
                     ? (canManage
-                        ? 'Programmez un premier rappel pour retrouver les '
-                            'prises du jour ici.'
-                        : 'Le responsable du foyer n’a pas encore programmé '
-                            'de rappel.')
+                          ? 'Programmez un premier rappel pour retrouver les '
+                                'prises du jour ici.'
+                          : 'Le responsable du foyer n’a pas encore programmé '
+                                'de rappel.')
                     : 'Aucune prise pour ce membre aujourd’hui.',
-                actionLabel:
-                    all.isEmpty && canManage ? 'Programmer un rappel' : null,
+                actionLabel: all.isEmpty && canManage
+                    ? 'Programmer un rappel'
+                    : null,
                 onAction: all.isEmpty && canManage
                     ? widget.onAddSchedule
                     : null,
@@ -174,41 +180,37 @@ class _PillboxViewState extends ConsumerState<_PillboxView> {
               for (final slot in orderedSlots)
                 if (groups[slot]?.isNotEmpty ?? false) ...[
                   Padding(
-                    padding: const EdgeInsets.only(
-                      top: DwaSpacing.sm,
-                      bottom: DwaSpacing.xs,
-                    ),
+                    padding: const EdgeInsets.only(top: 6, bottom: 6),
                     child: _PillboxSlotHeader(
                       slot: slot,
                       occurrences: groups[slot]!,
                     ),
                   ),
-                  for (final occurrence in groups[slot]!)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: _DoseCard(
-                        occurrence: occurrence,
-                        detail: detailFor(occurrence),
-                        nowMinutes: nowMinutes,
-                        enabled: canLog && _busyOccurrence == null,
-                        busy: _busyOccurrence == occurrence.schedule.id,
-                        canLog: canLog,
-                        canManage: canManage,
-                        onToggle: () => _toggleDose(
-                          occurrence,
-                          perMedicine[(
-                            occurrence.member.id,
-                            occurrence.medicine.id,
-                          )]!,
-                        ),
-                        onEdit: canManage
-                            ? () => _openScheduleEditor(
-                                  context,
-                                  ref,
-                                  occurrence: occurrence,
-                                )
-                            : null,
+                  for (final (index, occurrence)
+                      in groups[slot]!.indexed)
+                    _PillboxTimelineEntry(
+                      isLast: index == groups[slot]!.length - 1,
+                      occurrence: occurrence,
+                      detail: detailFor(occurrence),
+                      nowMinutes: nowMinutes,
+                      enabled: canLog && _busyOccurrence == null,
+                      busy: _busyOccurrence == occurrence.schedule.id,
+                      canLog: canLog,
+                      canManage: canManage,
+                      onToggle: () => _toggleDose(
+                        occurrence,
+                        perMedicine[(
+                          occurrence.member.id,
+                          occurrence.medicine.id,
+                        )]!,
                       ),
+                      onEdit: canManage
+                          ? () => _openScheduleEditor(
+                              context,
+                              ref,
+                              occurrence: occurrence,
+                            )
+                          : null,
                     ),
                 ],
             if (canManage) const _FinishedTreatmentsCard(),
@@ -238,13 +240,12 @@ class _PillboxViewState extends ConsumerState<_PillboxView> {
         final remaining = sameMedicine
             .where((item) => !item.isTaken && item != occurrence)
             .toList();
-        final name =
-            '${occurrence.medicine.name} (${occurrence.member.name})';
+        final name = '${occurrence.medicine.name} (${occurrence.member.name})';
         final message = StringBuffer(
           remaining.isEmpty
               ? '$name : toutes les prises du jour sont faites.'
               : '$name : encore ${remaining.length} prise(s) aujourd’hui, '
-                  'prochaine à ${remaining.first.timeLabel}.',
+                    'prochaine à ${remaining.first.timeLabel}.',
         );
         final stock = _lowStockNotice(occurrence.medicine);
         if (stock != null) message.write('\n$stock');
@@ -256,9 +257,8 @@ class _PillboxViewState extends ConsumerState<_PillboxView> {
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_messageFor(error))),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(_messageFor(error))));
       }
     } finally {
       if (mounted) setState(() => _busyOccurrence = null);
@@ -289,12 +289,13 @@ class _PillboxProgressCard extends StatelessWidget {
     final summary = total == 0
         ? 'Aucune prise n’est programmée pour aujourd’hui.'
         : complete
-            ? 'Toutes les prises du jour sont enregistrées.'
-            : remaining == 1
-                ? 'Il reste 1 prise à enregistrer aujourd’hui.'
-                : 'Il reste $remaining prises à enregistrer aujourd’hui.';
+        ? 'Toutes les prises du jour sont enregistrées.'
+        : remaining == 1
+        ? 'Il reste 1 prise à enregistrer aujourd’hui.'
+        : 'Il reste $remaining prises à enregistrer aujourd’hui.';
     return DwaCard(
       key: const Key('pillbox-progress'),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -305,41 +306,53 @@ class _PillboxProgressCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Progression du jour',
-                      style: theme.textTheme.titleMedium,
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Padding(
+                          padding: EdgeInsets.only(top: 1),
+                          child: DwaGlyphIcon(
+                            glyph: DwaGlyph.progress,
+                            size: 18,
+                            color: DwaColors.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Progression du jour',
+                            style: theme.textTheme.titleMedium,
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 2),
                     Text(
                       summary,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: DwaColors.inkMuted,
-                        height: 1.4,
+                        height: 1.35,
                       ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: DwaSpacing.sm),
-              Text(
-                '${(progress * 100).round()} %',
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  color: DwaColors.primary,
-                  fontWeight: FontWeight.w700,
-                ),
+              DwaDoseSeal(
+                progress: progress,
+                centerText: '${(progress * 100).round()} %',
+                caption: 'du jour',
+                size: 70,
               ),
             ],
           ),
-          const SizedBox(height: DwaSpacing.sm),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(DwaRadius.pill),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 8,
-              backgroundColor: DwaColors.surfaceMuted,
-            ),
+          const SizedBox(height: 6),
+          DwaCapsuleProgress(
+            progress: progress,
+            height: 8,
+            color: complete ? AppColors.success : DwaColors.primary,
           ),
-          const SizedBox(height: DwaSpacing.sm),
+          const SizedBox(height: 6),
           Wrap(
             spacing: DwaSpacing.xs,
             runSpacing: 6,
@@ -378,7 +391,8 @@ class _PillboxProgressCard extends StatelessWidget {
   }
 }
 
-/// "Tous" plus one chip per family member, horizontally scrollable.
+/// Whole-household scope plus one chip per family member, horizontally
+/// scrollable.
 class _PillboxMemberFilter extends StatelessWidget {
   const _PillboxMemberFilter({
     required this.members,
@@ -392,13 +406,12 @@ class _PillboxMemberFilter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
           ChoiceChip(
-            label: const Text('Tous'),
+            label: const Text('Tout le foyer'),
             selected: selectedId == null,
             onSelected: (_) => onSelected(null),
           ),
@@ -406,15 +419,10 @@ class _PillboxMemberFilter extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(left: DwaSpacing.xs),
               child: ChoiceChip(
-                avatar: CircleAvatar(
-                  radius: 9,
-                  backgroundColor: member.colorValue == null
-                      ? theme.colorScheme.primary
-                      : Color(member.colorValue!),
-                  child: Text(
-                    member.name.characters.first.toUpperCase(),
-                    style: const TextStyle(fontSize: 9, color: Colors.white),
-                  ),
+                avatar: DwaMemberAvatar(
+                  name: member.name,
+                  colorValue: member.colorValue,
+                  size: 20,
                 ),
                 label: Text(member.name),
                 selected: selectedId == member.id,
@@ -437,39 +445,165 @@ class _PillboxSlotHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final taken = occurrences.where((item) => item.isTaken).length;
+    final progress = occurrences.isEmpty ? 0.0 : taken / occurrences.length;
     return Row(
       children: [
         Container(
           width: 28,
           height: 28,
+          alignment: Alignment.center,
           decoration: BoxDecoration(
             color: DwaColors.primarySoft,
-            borderRadius: BorderRadius.circular(DwaRadius.md),
+            borderRadius: BorderRadius.circular(DwaRadius.sm),
+            border: Border.all(
+              color: DwaColors.primary.withValues(alpha: 0.18),
+            ),
           ),
-          child: Icon(
-            _slotIcon(slot),
+          child: DwaGlyphIcon(
+            glyph: _slotGlyph(slot),
             size: 16,
             color: DwaColors.onPrimarySoft,
           ),
         ),
         const SizedBox(width: DwaSpacing.xs),
         Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      _slotLabel(slot),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.2,
+                        height: 1.1,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: DwaCapsuleProgress(
+                      progress: progress,
+                      height: 4,
+                      color:
+                          taken == occurrences.length && occurrences.isNotEmpty
+                          ? AppColors.success
+                          : DwaColors.primary,
+                      borderColor: DwaColors.border,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: DwaSpacing.xs),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1.5),
+          decoration: BoxDecoration(
+            color: DwaColors.surface,
+            borderRadius: BorderRadius.circular(DwaRadius.sm),
+            border: Border.all(color: DwaColors.border),
+          ),
           child: Text(
-            _slotLabel(slot),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
+            '$taken/${occurrences.length}',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: DwaColors.inkMuted,
+              letterSpacing: 0.2,
             ),
           ),
         ),
-        Text(
-          '$taken/${occurrences.length}',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: DwaColors.inkMuted,
-          ),
-        ),
       ],
+    );
+  }
+}
+
+/// Timeline rail and status node for a single dose card.
+class _PillboxTimelineEntry extends StatelessWidget {
+  const _PillboxTimelineEntry({
+    required this.occurrence,
+    required this.detail,
+    required this.nowMinutes,
+    required this.enabled,
+    required this.busy,
+    required this.canLog,
+    required this.canManage,
+    required this.isLast,
+    required this.onToggle,
+    this.onEdit,
+  });
+
+  final DoseOccurrence occurrence;
+  final String detail;
+  final int nowMinutes;
+  final bool enabled;
+  final bool busy;
+  final bool canLog;
+  final bool canManage;
+  final bool isLast;
+  final VoidCallback onToggle;
+  final VoidCallback? onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final taken = occurrence.isTaken;
+    final late = !taken && occurrence.timeMinutes < nowMinutes;
+    final accent = taken
+        ? AppColors.success
+        : late
+        ? AppColors.warning
+        : DwaColors.primary;
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 18,
+            child: Column(
+              children: [
+                const SizedBox(height: 22),
+                DwaTimelineMarker(
+                  color: accent,
+                  filled: taken,
+                  icon: taken
+                      ? Icons.check
+                      : late
+                      ? Icons.schedule
+                      : null,
+                ),
+                if (!isLast) ...[
+                  const SizedBox(height: 5),
+                  Expanded(
+                    child: Container(width: 1.5, color: DwaColors.border),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: isLast ? 0 : 10),
+              child: _DoseCard(
+                occurrence: occurrence,
+                detail: detail,
+                nowMinutes: nowMinutes,
+                enabled: enabled,
+                busy: busy,
+                canLog: canLog,
+                canManage: canManage,
+                onToggle: onToggle,
+                onEdit: onEdit,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -505,19 +639,23 @@ class _DoseCard extends StatelessWidget {
     final accent = taken
         ? AppColors.success
         : late
-            ? AppColors.warning
-            : DwaColors.primary;
+        ? AppColors.warning
+        : DwaColors.primary;
     final tone = taken
         ? DwaStatusTone.success
         : late
-            ? DwaStatusTone.warning
-            : DwaStatusTone.info;
-    final statusLabel = taken ? 'Prise enregistrée' : late ? 'En retard' : 'À venir';
+        ? DwaStatusTone.warning
+        : DwaStatusTone.info;
+    final statusLabel = taken
+        ? 'Prise enregistrée'
+        : late
+        ? 'En retard'
+        : 'À venir';
     final statusIcon = taken
         ? Icons.check_circle
         : late
-            ? Icons.schedule
-            : Icons.upcoming_outlined;
+        ? Icons.schedule
+        : Icons.upcoming_outlined;
     final meta = [
       occurrence.member.name,
       if ((occurrence.medicine.categoryName ?? '').trim().isNotEmpty)
@@ -525,40 +663,53 @@ class _DoseCard extends StatelessWidget {
       if (detail.isNotEmpty) detail,
     ].join(' • ');
 
-    final action = busy
-        ? const SizedBox(
-            width: 44,
-            height: 40,
-            child: Center(
-              child: SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
-          )
-        : taken
-            ? TextButton.icon(
-                onPressed: enabled ? onToggle : null,
-                icon: const Icon(Icons.undo, size: 18),
-                label: const Text('Annuler'),
-              )
-            : FilledButton.icon(
-                onPressed: enabled ? onToggle : null,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 40),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: DwaSpacing.sm,
-                  ),
+    final motion = DwaMotion.resolve(context, DwaMotion.fast);
+    final action = AnimatedSwitcher(
+      duration: motion,
+      switchInCurve: DwaMotion.curve,
+      switchOutCurve: DwaMotion.curve,
+      child: busy
+          ? const SizedBox(
+              key: ValueKey('dose-busy'),
+              width: 44,
+              height: 44,
+              child: Center(
+                child: SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
                 ),
-                icon: const Icon(Icons.check, size: 18),
-                label: const Text('Pris'),
-              );
+              ),
+            )
+          : taken
+          ? TextButton.icon(
+              key: const ValueKey('dose-taken'),
+              onPressed: enabled ? onToggle : null,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 44),
+                padding: const EdgeInsets.symmetric(horizontal: DwaSpacing.sm),
+              ),
+              icon: const Icon(Icons.undo, size: 18),
+              label: const Text('Annuler'),
+            )
+          : FilledButton.icon(
+              key: const ValueKey('dose-pending'),
+              onPressed: enabled ? onToggle : null,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 44),
+                padding: const EdgeInsets.symmetric(horizontal: DwaSpacing.sm),
+              ),
+              icon: const Icon(Icons.check, size: 18),
+              label: const Text('Pris'),
+            ),
+    );
 
     return DwaCard(
       padding: EdgeInsets.zero,
       onTap: canManage ? onEdit : null,
-      child: DecoratedBox(
+      child: AnimatedContainer(
+        duration: motion,
+        curve: DwaMotion.curve,
         decoration: BoxDecoration(
           border: Border(left: BorderSide(color: accent, width: 4)),
         ),
@@ -575,16 +726,19 @@ class _DoseCard extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 58,
+                  AnimatedContainer(
+                    duration: motion,
+                    curve: DwaMotion.curve,
+                    width: 56,
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     decoration: BoxDecoration(
                       color: taken
                           ? AppColors.successSurface
                           : late
-                              ? AppColors.warningSurface
-                              : DwaColors.primarySoft,
+                          ? AppColors.warningSurface
+                          : DwaColors.primarySoft,
                       borderRadius: BorderRadius.circular(DwaRadius.md),
+                      border: Border.all(color: accent.withValues(alpha: 0.22)),
                     ),
                     child: Column(
                       children: [
@@ -593,24 +747,26 @@ class _DoseCard extends StatelessWidget {
                           child: Text(
                             occurrence.timeLabel,
                             style: theme.textTheme.titleSmall?.copyWith(
+                              fontFamily: DwaFonts.display,
                               color: taken
                                   ? AppColors.success
                                   : late
-                                      ? AppColors.warning
-                                      : DwaColors.onPrimarySoft,
+                                  ? AppColors.warning
+                                  : DwaColors.onPrimarySoft,
                               fontWeight: FontWeight.w700,
+                              height: 1.05,
                             ),
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        Icon(
-                          _slotIcon(occurrence.schedule.slot),
+                        const SizedBox(height: 3),
+                        DwaGlyphIcon(
+                          glyph: _slotGlyph(occurrence.schedule.slot),
                           size: 14,
                           color: taken
                               ? AppColors.success
                               : late
-                                  ? AppColors.warning
-                                  : DwaColors.onPrimarySoft,
+                              ? AppColors.warning
+                              : DwaColors.onPrimarySoft,
                         ),
                       ],
                     ),
@@ -630,14 +786,26 @@ class _DoseCard extends StatelessWidget {
                             .trim()
                             .isNotEmpty) ...[
                           const SizedBox(height: 2),
-                          Text(
-                            occurrence.schedule.doseLabel!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: DwaColors.primary,
-                              fontWeight: FontWeight.w600,
-                            ),
+                          Row(
+                            children: [
+                              const DwaGlyphIcon(
+                                glyph: DwaGlyph.dosage,
+                                size: 13,
+                                color: DwaColors.primary,
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  occurrence.schedule.doseLabel!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: DwaColors.primary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                         const SizedBox(height: 2),
@@ -651,10 +819,16 @@ class _DoseCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: DwaSpacing.xs),
-                        DwaStatus(
-                          label: statusLabel,
-                          tone: tone,
-                          icon: statusIcon,
+                        AnimatedSwitcher(
+                          duration: motion,
+                          switchInCurve: DwaMotion.curve,
+                          switchOutCurve: DwaMotion.curve,
+                          child: DwaStatus(
+                            key: ValueKey(statusLabel),
+                            label: statusLabel,
+                            tone: tone,
+                            icon: statusIcon,
+                          ),
                         ),
                       ],
                     ),
@@ -663,7 +837,11 @@ class _DoseCard extends StatelessWidget {
               ),
               if (canLog || canManage) ...[
                 const SizedBox(height: DwaSpacing.xs),
-                Row(
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 2,
+                  runSpacing: 2,
                   children: [
                     if (canManage)
                       IconButton(
@@ -672,7 +850,6 @@ class _DoseCard extends StatelessWidget {
                         onPressed: onEdit,
                         icon: const Icon(Icons.edit_outlined, size: 20),
                       ),
-                    const Spacer(),
                     if (canLog) action,
                   ],
                 ),

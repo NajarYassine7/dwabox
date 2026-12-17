@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:drift/drift.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:path_provider/path_provider.dart';
 
 import '../../../core/db/app_database.dart';
@@ -33,16 +33,57 @@ class SyncFailure implements Exception {
 /// * Pull is additive: remote documents are upserted locally but local rows
 ///   missing remotely are never deleted, which avoids data loss on a device
 ///   that still holds unsynchronised offline data.
+/// Remote storage contract for immutable dose logs.
+///
+/// The Firestore rules allow creating and deleting dose-log documents but
+/// forbid updating them, so the sync service checks existence before writing.
+abstract class DoseLogRemote {
+  Future<bool> exists(String remoteId);
+  Future<void> create(String remoteId, Map<String, dynamic> data);
+  Future<void> delete(String remoteId);
+}
+
+class _FirestoreDoseLogRemote implements DoseLogRemote {
+  _FirestoreDoseLogRemote(this._collection);
+
+  final CollectionReference<Map<String, dynamic>> _collection;
+
+  @override
+  Future<bool> exists(String remoteId) async =>
+      (await _collection.doc(remoteId).get()).exists;
+
+  @override
+  Future<void> create(String remoteId, Map<String, dynamic> data) async {
+    // No merge: an existing document must never be updated.
+    await _collection.doc(remoteId).set(data);
+  }
+
+  @override
+  Future<void> delete(String remoteId) => _collection.doc(remoteId).delete();
+}
+
 class CloudSyncService {
   CloudSyncService(
-    this._firestore,
+    FirebaseFirestore firestore,
     this._db,
     this._profile,
-  );
+  ) : _firestore = firestore,
+      _doseLogOverride = null;
 
-  final FirebaseFirestore _firestore;
+  @visibleForTesting
+  CloudSyncService.forTesting(
+    this._db,
+    this._profile,
+    DoseLogRemote doseLogs,
+  ) : _firestore = null,
+      _doseLogOverride = doseLogs;
+
+  final FirebaseFirestore? _firestore;
   final AppDatabase _db;
   final UserProfile _profile;
+  final DoseLogRemote? _doseLogOverride;
+  late final DoseLogRemote _doseLogs =
+      _doseLogOverride ?? _FirestoreDoseLogRemote(_collection('doseLogs'));
 
   static const expirySoonDaysKey = 'expiry_soon_days';
   static const notificationsEnabledKey = 'notifications_enabled';
@@ -55,7 +96,7 @@ class CloudSyncService {
   bool get canLog => _profile.canLogDoses;
 
   DocumentReference<Map<String, dynamic>> get _household =>
-      _firestore.collection('households').doc(_profile.householdId);
+      _firestore!.collection('households').doc(_profile.householdId);
 
   CollectionReference<Map<String, dynamic>> _collection(String name) =>
       _household.collection(name);
@@ -403,14 +444,34 @@ class CloudSyncService {
           .write(IntakeLogsCompanion(remoteId: Value(remoteId)));
     }
 
-    await _collection('doseLogs').doc(remoteId).set({
-      'scheduleRemoteId': scheduleRemoteId,
-      'medicineRemoteId': medicineRemoteId,
-      'date': row.date,
-      'takenAt': Timestamp.fromDate(row.takenAt),
-      'quantityDelta': row.quantityDelta,
-      'takenBy': _profile.uid,
-    }, SetOptions(merge: true));
+    // Dose logs are immutable in Firestore: an existing document is already
+    // synchronized and must not be updated. The local remoteId may have been
+    // assigned before an earlier write failed, so existence is checked against
+    // the remote store rather than relying on the local value.
+    if (await _doseLogs.exists(remoteId)) return;
+
+    try {
+      await _doseLogs.create(remoteId, {
+        'scheduleRemoteId': scheduleRemoteId,
+        'medicineRemoteId': medicineRemoteId,
+        'date': row.date,
+        'takenAt': Timestamp.fromDate(row.takenAt),
+        'quantityDelta': row.quantityDelta,
+        'takenBy': _profile.uid,
+      });
+    } on FirebaseException catch (error) {
+      if (error.code == 'permission-denied') {
+        // Another device may have created the same deterministic document
+        // between our existence check and this write. A concurrent creation is
+        // a success; a genuine denial is rethrown below.
+        try {
+          if (await _doseLogs.exists(remoteId)) return;
+        } on FirebaseException {
+          // Fall through and surface the original write failure.
+        }
+      }
+      rethrow;
+    }
   }
 
   String _doseLogDocId(String scheduleRemoteId, String day) =>
@@ -418,7 +479,7 @@ class CloudSyncService {
 
   Future<void> deleteDoseLog(String remoteId) async {
     requireLogDose();
-    await _collection('doseLogs').doc(remoteId).delete();
+    await _doseLogs.delete(remoteId);
   }
 
   /// Pushes the log created for [scheduleId] on the ISO day [day].

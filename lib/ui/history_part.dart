@@ -41,8 +41,11 @@ class _MissedDosesPage extends ConsumerWidget {
                 const SizedBox(height: DwaSpacing.lg),
                 const _EmptyState(
                   icon: Icons.task_alt,
+                  illustration: DwaIllustrationKind.history,
+                  plateCaption: 'PL. VI · REGISTRE DES PRISES',
                   title: 'Aucune prise oubliée',
-                  message: 'Toutes les prises des 14 derniers jours ont été '
+                  message:
+                      'Toutes les prises des 14 derniers jours ont été '
                       'enregistrées.',
                 ),
               ],
@@ -52,10 +55,11 @@ class _MissedDosesPage extends ConsumerWidget {
           for (final entry in entries) {
             byDay.putIfAbsent(entry.date, () => []).add(entry);
           }
-          final totalMissed =
-              entries.fold<int>(0, (sum, entry) => sum + entry.missed);
-          final partial =
-              entries.where((entry) => entry.isPartial).length;
+          final totalMissed = entries.fold<int>(
+            0,
+            (sum, entry) => sum + entry.missed,
+          );
+          final partial = entries.where((entry) => entry.isPartial).length;
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(
@@ -80,27 +84,87 @@ class _MissedDosesPage extends ConsumerWidget {
               ),
               for (final day in byDay.keys) ...[
                 const SizedBox(height: DwaSpacing.lg),
-                DwaSectionHeader(
-                  title: _todayLabel(day),
+                _HistoryDayHeader(
+                  day: day,
                   count: byDay[day]!.length,
                 ),
                 const SizedBox(height: DwaSpacing.xs),
-                DwaCard(
-                  padding: EdgeInsets.zero,
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < byDay[day]!.length; i++) ...[
-                        if (i > 0) const Divider(height: 1),
-                        _MissedTile(entry: byDay[day]![i]),
-                      ],
-                    ],
+                for (final (index, entry) in byDay[day]!.indexed)
+                  _MissedTimelineEntry(
+                    entry: entry,
+                    isLast: index == byDay[day]!.length - 1,
                   ),
-                ),
               ],
             ],
           );
         },
       ),
+    );
+  }
+}
+
+class _HistoryDayHeader extends StatelessWidget {
+  const _HistoryDayHeader({required this.day, required this.count});
+
+  final DateTime day;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Container(
+          width: 42,
+          height: 42,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: DwaColors.surface,
+            borderRadius: BorderRadius.circular(DwaRadius.md),
+            border: Border.all(color: DwaColors.border),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Padding(
+              padding: const EdgeInsets.all(6),
+              child: Text(
+                '${day.day}',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontFamily: DwaFonts.display,
+                  color: DwaColors.primary,
+                  fontWeight: FontWeight.w700,
+                  height: 1,
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            _todayLabel(day),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        const SizedBox(width: DwaSpacing.xs),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: BoxDecoration(
+            color: DwaColors.surfaceMuted,
+            borderRadius: BorderRadius.circular(DwaRadius.pill),
+          ),
+          child: Text(
+            '$count',
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: DwaColors.inkMuted,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -119,8 +183,9 @@ class _HistorySummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final doseLabel =
-        totalMissed > 1 ? 'prises non enregistrées' : 'prise non enregistrée';
+    final doseLabel = totalMissed > 1
+        ? 'prises non enregistrées'
+        : 'prise non enregistrée';
     return DwaCard(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -133,8 +198,9 @@ class _HistorySummaryCard extends StatelessWidget {
               color: AppColors.warningSurface,
               borderRadius: BorderRadius.circular(DwaRadius.md),
             ),
-            child: const Icon(
-              Icons.warning_amber,
+            child: const DwaGlyphIcon(
+              glyph: DwaGlyph.history,
+              size: 22,
               color: AppColors.warning,
             ),
           ),
@@ -156,6 +222,12 @@ class _HistorySummaryCard extends StatelessWidget {
                     color: DwaColors.inkMuted,
                   ),
                 ),
+                const SizedBox(height: 6),
+                const DwaStatus(
+                  label: 'Tout le foyer',
+                  tone: DwaStatusTone.neutral,
+                  icon: Icons.group_outlined,
+                ),
               ],
             ),
           ),
@@ -165,15 +237,153 @@ class _HistorySummaryCard extends StatelessWidget {
   }
 }
 
-class _MissedTile extends StatelessWidget {
-  const _MissedTile({required this.entry});
+class _MissedTimelineEntry extends StatelessWidget {
+  const _MissedTimelineEntry({required this.entry, required this.isLast});
 
   final MissedDoseEntry entry;
+  final bool isLast;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = entry.isPartial ? AppColors.warning : AppColors.danger;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Keep LayoutBuilder outside IntrinsicHeight: the tile itself must not
+        // contain a builder when its height is measured.
+        final stacked =
+            (constraints.maxWidth - 26) < 340 ||
+            MediaQuery.textScalerOf(context).scale(14) > 19;
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                width: 18,
+                child: Column(
+                  children: [
+                    const SizedBox(height: 18),
+                    _HistoryDoseMarker(
+                      planned: entry.planned,
+                      taken: entry.taken,
+                      accent: accent,
+                    ),
+                    if (!isLast) ...[
+                      const SizedBox(height: 5),
+                      Expanded(
+                        child: Container(width: 1.5, color: DwaColors.border),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: isLast ? 14 : 10),
+                  child: _MissedTile(entry: entry, stacked: stacked),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Circular dosage marker showing the actually recorded share of the dose.
+class _HistoryDoseMarker extends StatelessWidget {
+  const _HistoryDoseMarker({
+    required this.planned,
+    required this.taken,
+    required this.accent,
+  });
+
+  final int planned;
+  final int taken;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final fraction = planned <= 0
+        ? 0.0
+        : (taken / planned).clamp(0.0, 1.0).toDouble();
+    return Container(
+      width: 18,
+      height: 18,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: accent.withValues(alpha: 0.14),
+        border: Border.all(color: accent, width: 1.6),
+      ),
+      child: ClipOval(
+        child: fraction <= 0
+            ? const SizedBox.expand()
+            : Align(
+                alignment: Alignment.centerLeft,
+                child: FractionallySizedBox(
+                  widthFactor: fraction,
+                  heightFactor: 1,
+                  child: ColoredBox(color: accent),
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+/// Tiny capsules showing how many planned doses were actually recorded.
+class _DoseComposition extends StatelessWidget {
+  const _DoseComposition({
+    required this.planned,
+    required this.taken,
+    required this.accent,
+  });
+
+  final int planned;
+  final int taken;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: Wrap(
+        spacing: 4,
+        runSpacing: 4,
+        children: [
+          for (var i = 0; i < planned; i++)
+            Container(
+              width: 14,
+              height: 6,
+              decoration: BoxDecoration(
+                color: i < taken ? AppColors.success : Colors.transparent,
+                borderRadius: BorderRadius.circular(DwaRadius.pill),
+                border: Border.all(
+                  color: i < taken ? AppColors.success : accent,
+                  width: 1.2,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MissedTile extends StatelessWidget {
+  const _MissedTile({required this.entry, required this.stacked});
+
+  final MissedDoseEntry entry;
+  final bool stacked;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final partial = entry.isPartial;
+    final accent = partial ? AppColors.warning : AppColors.danger;
+    final accentSurface = partial
+        ? AppColors.warningSurface
+        : AppColors.dangerSurface;
     final status = DwaStatus(
       label: partial
           ? 'Partielle ${entry.taken}/${entry.planned}'
@@ -184,11 +394,19 @@ class _MissedTile extends StatelessWidget {
     final summary = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 2),
-          child: Icon(
-            Icons.medication_outlined,
-            color: partial ? AppColors.warning : AppColors.danger,
+        Container(
+          width: 38,
+          height: 38,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: accentSurface,
+            borderRadius: BorderRadius.circular(DwaRadius.md),
+            border: Border.all(color: accent.withValues(alpha: 0.2)),
+          ),
+          child: DwaGlyphIcon(
+            glyph: DwaGlyph.pillbox,
+            size: 20,
+            color: accent,
           ),
         ),
         const SizedBox(width: DwaSpacing.sm),
@@ -203,53 +421,80 @@ class _MissedTile extends StatelessWidget {
                 style: theme.textTheme.bodyLarge,
               ),
               const SizedBox(height: 2),
-              Text(
-                '${entry.member.name} • ${entry.planned} '
-                '${entry.planned > 1 ? 'prises prévues' : 'prise prévue'}',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: DwaColors.inkMuted,
-                ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: DwaMemberAvatar(
+                      name: entry.member.name,
+                      colorValue: entry.member.colorValue,
+                      size: 16,
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      '${entry.member.name} • ${entry.planned} '
+                      '${entry.planned > 1 ? 'prises prévues' : 'prise prévue'}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: DwaColors.inkMuted,
+                      ),
+                    ),
+                  ),
+                ],
               ),
+              if (entry.planned <= 8) ...[
+                const SizedBox(height: 7),
+                _DoseComposition(
+                  planned: entry.planned,
+                  taken: entry.taken,
+                  accent: accent,
+                ),
+              ],
             ],
           ),
         ),
       ],
     );
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: DwaSpacing.md,
-        vertical: DwaSpacing.sm,
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // A trailing ListTile badge consumes the whole row on narrow
-          // phones or with large text. Stack it under the summary instead.
-          final stacked = constraints.maxWidth < 320 ||
-              MediaQuery.textScalerOf(context).scale(14) > 19;
-          if (stacked) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                summary,
-                const SizedBox(height: DwaSpacing.xs),
-                Padding(
-                  padding: const EdgeInsets.only(left: 36),
-                  child: status,
+    return DwaCard(
+      padding: EdgeInsets.zero,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(left: BorderSide(color: accent, width: 4)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            DwaSpacing.sm,
+            DwaSpacing.sm,
+            DwaSpacing.md,
+            DwaSpacing.sm,
+          ),
+          // A trailing status badge consumes the whole row on narrow phones
+          // or with large text. Stack it under the summary instead.
+          child: stacked
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    summary,
+                    const SizedBox(height: DwaSpacing.xs),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 50),
+                      child: status,
+                    ),
+                  ],
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: summary),
+                    const SizedBox(width: DwaSpacing.sm),
+                    status,
+                  ],
                 ),
-              ],
-            );
-          }
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: summary),
-              const SizedBox(width: DwaSpacing.sm),
-              status,
-            ],
-          );
-        },
+        ),
       ),
     );
   }
@@ -315,111 +560,95 @@ class _FinishedTreatmentsCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                const Icon(
-                  Icons.task_alt,
-                  size: 18,
-                  color: AppColors.success,
-                ),
-                const SizedBox(width: DwaSpacing.xs),
-                Expanded(
-                  child: Text(
-                    'Traitements terminés',
-                    style: theme.textTheme.titleSmall,
-                  ),
-                ),
-              ],
-            ),
+            const DwaCardHeader(title: 'Traitements terminés'),
             for (final entry in finished.entries)
-              Builder(builder: (context) {
-                final medicine = medicines
-                    .where((item) => item.id == entry.key.$2)
-                    .firstOrNull;
-                final member = members
-                    .where((item) => item.id == entry.key.$1)
-                    .firstOrNull;
-                if (medicine == null) return const SizedBox.shrink();
-                final end = entry.value.first.endDate;
-                return Padding(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: DwaSpacing.xs,
-                  ),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final stacked = constraints.maxWidth < 320 ||
-                          MediaQuery.textScalerOf(context).scale(14) > 19;
-                      final summary = Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Padding(
-                            padding: EdgeInsets.only(top: 2),
-                            child: Icon(
-                              Icons.medication_outlined,
-                              size: 20,
-                              color: AppColors.success,
-                            ),
-                          ),
-                          const SizedBox(width: DwaSpacing.sm),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  medicine.name,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.titleSmall,
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '${member?.name ?? ''} • terminé le '
-                                  '${_fmtDate(end)}',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: DwaColors.inkMuted,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      );
-                      final action = TextButton(
-                        onPressed: () => _cleanUp(
-                          context,
-                          ref,
-                          medicine,
-                          entry.value,
-                        ),
-                        child: const Text('Supprimer'),
-                      );
-                      if (stacked) {
-                        return Column(
+              Builder(
+                builder: (context) {
+                  final medicine = medicines
+                      .where((item) => item.id == entry.key.$2)
+                      .firstOrNull;
+                  final member = members
+                      .where((item) => item.id == entry.key.$1)
+                      .firstOrNull;
+                  if (medicine == null) return const SizedBox.shrink();
+                  final end = entry.value.first.endDate;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: DwaSpacing.xs,
+                    ),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final stacked =
+                            constraints.maxWidth < 320 ||
+                            MediaQuery.textScalerOf(context).scale(14) > 19;
+                        final summary = Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            summary,
-                            const SizedBox(height: DwaSpacing.xs),
-                            Padding(
-                              padding: const EdgeInsets.only(left: 28),
-                              child: action,
+                            const Padding(
+                              padding: EdgeInsets.only(top: 2),
+                              child: DwaGlyphIcon(
+                                glyph: DwaGlyph.pillbox,
+                                size: 20,
+                                color: AppColors.success,
+                              ),
+                            ),
+                            const SizedBox(width: DwaSpacing.sm),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    medicine.name,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.titleSmall,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${member?.name ?? ''} • terminé le '
+                                    '${_fmtDate(end)}',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: DwaColors.inkMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         );
-                      }
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: summary),
-                          const SizedBox(width: DwaSpacing.sm),
-                          action,
-                        ],
-                      );
-                    },
-                  ),
-                );
-              }),
+                        final action = TextButton(
+                          onPressed: () =>
+                              _cleanUp(context, ref, medicine, entry.value),
+                          child: const Text('Supprimer'),
+                        );
+                        if (stacked) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              summary,
+                              const SizedBox(height: DwaSpacing.xs),
+                              Padding(
+                                padding: const EdgeInsets.only(left: 28),
+                                child: action,
+                              ),
+                            ],
+                          );
+                        }
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: summary),
+                            const SizedBox(width: DwaSpacing.sm),
+                            action,
+                          ],
+                        );
+                      },
+                    ),
+                  );
+                },
+              ),
           ],
         ),
       ),
@@ -432,7 +661,7 @@ class _FinishedTreatmentsCard extends ConsumerWidget {
     Medicine medicine,
     List<IntakeSchedule> schedules,
   ) async {
-    final choice = await showDialog<String>(
+    final choice = await showDwaDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         scrollable: true,
@@ -469,9 +698,8 @@ class _FinishedTreatmentsCard extends ConsumerWidget {
       }
     } catch (error) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_messageFor(error))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(_messageFor(error))));
     }
   }
 }

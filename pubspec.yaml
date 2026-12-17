@@ -74,6 +74,27 @@ flutter:
   assets:
     - assets/data/pharmacies_garde.json
 
+  fonts:
+    - family: Fraunces
+      fonts:
+        - asset: assets/fonts/Fraunces-600-normal.ttf
+          weight: 600
+        - asset: assets/fonts/Fraunces-700-normal.ttf
+          weight: 700
+        - asset: assets/fonts/Fraunces-600-italic.ttf
+          weight: 600
+          style: italic
+    - family: Instrument Sans
+      fonts:
+        - asset: assets/fonts/InstrumentSans-400.ttf
+          weight: 400
+        - asset: assets/fonts/InstrumentSans-500.ttf
+          weight: 500
+        - asset: assets/fonts/InstrumentSans-600.ttf
+          weight: 600
+        - asset: assets/fonts/InstrumentSans-700.ttf
+          weight: 700
+
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
 

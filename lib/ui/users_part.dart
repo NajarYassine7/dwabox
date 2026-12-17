@@ -240,15 +240,7 @@ class _MemberTile extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CircleAvatar(
-            backgroundColor: DwaColors.primarySoft,
-            child: Text(
-              _initials(member.displayName),
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: DwaColors.onPrimarySoft,
-              ),
-            ),
-          ),
+          DwaMemberAvatar(name: member.displayName, size: 40),
           const SizedBox(width: DwaSpacing.sm),
           Expanded(
             child: Column(

@@ -6,6 +6,7 @@ import '../../../core/providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/dwa_tokens.dart';
 import '../../../ui/components/dwa_components.dart';
+import '../../../ui/components/dwa_illustrations.dart';
 import '../domain/auth_models.dart';
 
 enum _AuthMode { signIn, signUp }
@@ -85,11 +86,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   }
 
   Future<void> _resetPassword() async {
-    final email = await showDialog<String>(
+    final email = await showDwaDialog<String>(
       context: context,
-      builder: (_) => _ResetPasswordDialog(
-        initialEmail: _emailController.text.trim(),
-      ),
+      builder: (_) =>
+          _ResetPasswordDialog(initialEmail: _emailController.text.trim()),
     );
     if (email == null || !mounted) return;
 
@@ -134,264 +134,277 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
     return Scaffold(
       backgroundColor: DwaColors.canvas,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            DwaSpacing.screen,
-            DwaSpacing.xxl,
-            DwaSpacing.screen,
-            DwaSpacing.xxl,
-          ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: AutofillGroup(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _AuthHeader(isSignUp: isSignUp),
-                    const SizedBox(height: DwaSpacing.xl),
-                    DwaCard(
-                      padding: const EdgeInsets.all(DwaSpacing.lg),
-                      child: Form(
-                        key: _formKey,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // The two-segment control keeps its intrinsic
-                            // proportions; at very large text sizes it scales
-                            // down instead of overflowing narrow phones.
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: SegmentedButton<_AuthMode>(
-                                segments: const [
-                                  ButtonSegment(
-                                    value: _AuthMode.signIn,
-                                    label: Text('Connexion'),
-                                    icon: Icon(Icons.login, size: 18),
-                                  ),
-                                  ButtonSegment(
-                                    value: _AuthMode.signUp,
-                                    label: Text('Inscription'),
-                                    icon: Icon(Icons.person_add_alt, size: 18),
-                                  ),
-                                ],
-                                selected: {_mode},
-                                showSelectedIcon: false,
-                                onSelectionChanged: (selection) =>
-                                    _switchMode(selection.first),
+      body: DwaPaperCanvas(
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              DwaSpacing.screen,
+              DwaSpacing.xxl,
+              DwaSpacing.screen,
+              DwaSpacing.xxl,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: AutofillGroup(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _AuthHeader(isSignUp: isSignUp),
+                      const SizedBox(height: DwaSpacing.xl),
+                      DwaCard(
+                        padding: const EdgeInsets.all(DwaSpacing.lg),
+                        child: Form(
+                          key: _formKey,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              // The two-segment control keeps its intrinsic
+                              // proportions; at very large text sizes it scales
+                              // down instead of overflowing narrow phones.
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: SegmentedButton<_AuthMode>(
+                                  segments: const [
+                                    ButtonSegment(
+                                      value: _AuthMode.signIn,
+                                      label: Text('Connexion'),
+                                      icon: Icon(Icons.login, size: 18),
+                                    ),
+                                    ButtonSegment(
+                                      value: _AuthMode.signUp,
+                                      label: Text('Inscription'),
+                                      icon: Icon(
+                                        Icons.person_add_alt,
+                                        size: 18,
+                                      ),
+                                    ),
+                                  ],
+                                  selected: {_mode},
+                                  showSelectedIcon: false,
+                                  onSelectionChanged: (selection) =>
+                                      _switchMode(selection.first),
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: DwaSpacing.lg),
-                            if (isSignUp) ...[
+                              const SizedBox(height: DwaSpacing.lg),
+                              if (isSignUp) ...[
+                                TextFormField(
+                                  controller: _nameController,
+                                  textInputAction: TextInputAction.next,
+                                  textCapitalization: TextCapitalization.words,
+                                  autofillHints: const [AutofillHints.name],
+                                  decoration: const InputDecoration(
+                                    labelText: 'Nom affiché',
+                                    prefixIcon: Icon(Icons.badge_outlined),
+                                  ),
+                                  validator: (value) {
+                                    if (!isSignUp) return null;
+                                    if ((value ?? '').trim().isEmpty) {
+                                      return 'Indiquez votre nom.';
+                                    }
+                                    return null;
+                                  },
+                                ),
+                                const SizedBox(height: DwaSpacing.sm),
+                              ],
                               TextFormField(
-                                controller: _nameController,
+                                controller: _emailController,
+                                keyboardType: TextInputType.emailAddress,
                                 textInputAction: TextInputAction.next,
-                                textCapitalization: TextCapitalization.words,
-                                autofillHints: const [AutofillHints.name],
+                                autocorrect: false,
+                                autofillHints: const [AutofillHints.email],
                                 decoration: const InputDecoration(
-                                  labelText: 'Nom affiché',
-                                  prefixIcon: Icon(Icons.badge_outlined),
+                                  labelText: 'Adresse e-mail',
+                                  prefixIcon: Icon(Icons.mail_outline),
                                 ),
                                 validator: (value) {
-                                  if (!isSignUp) return null;
-                                  if ((value ?? '').trim().isEmpty) {
-                                    return 'Indiquez votre nom.';
+                                  final email = (value ?? '').trim();
+                                  if (email.isEmpty) {
+                                    return 'Indiquez votre adresse e-mail.';
+                                  }
+                                  if (!email.contains('@') ||
+                                      !email.contains('.')) {
+                                    return 'Adresse e-mail invalide.';
                                   }
                                   return null;
                                 },
                               ),
                               const SizedBox(height: DwaSpacing.sm),
-                            ],
-                            TextFormField(
-                              controller: _emailController,
-                              keyboardType: TextInputType.emailAddress,
-                              textInputAction: TextInputAction.next,
-                              autocorrect: false,
-                              autofillHints: const [AutofillHints.email],
-                              decoration: const InputDecoration(
-                                labelText: 'Adresse e-mail',
-                                prefixIcon: Icon(Icons.mail_outline),
+                              TextFormField(
+                                controller: _passwordController,
+                                obscureText: _obscurePassword,
+                                enableSuggestions: false,
+                                autocorrect: false,
+                                textInputAction: TextInputAction.done,
+                                autofillHints: isSignUp
+                                    ? const [AutofillHints.newPassword]
+                                    : const [AutofillHints.password],
+                                onFieldSubmitted: (_) => _submit(),
+                                decoration: InputDecoration(
+                                  labelText: 'Mot de passe',
+                                  prefixIcon: const Icon(Icons.lock_outline),
+                                  suffixIcon: IconButton(
+                                    tooltip: _obscurePassword
+                                        ? 'Afficher le mot de passe'
+                                        : 'Masquer le mot de passe',
+                                    onPressed: () => setState(
+                                      () =>
+                                          _obscurePassword = !_obscurePassword,
+                                    ),
+                                    icon: Icon(
+                                      _obscurePassword
+                                          ? Icons.visibility_outlined
+                                          : Icons.visibility_off_outlined,
+                                    ),
+                                  ),
+                                ),
+                                validator: (value) {
+                                  final password = value ?? '';
+                                  if (password.isEmpty) {
+                                    return 'Indiquez un mot de passe.';
+                                  }
+                                  if (isSignUp && password.length < 6) {
+                                    return 'Au moins 6 caractères.';
+                                  }
+                                  return null;
+                                },
                               ),
-                              validator: (value) {
-                                final email = (value ?? '').trim();
-                                if (email.isEmpty) {
-                                  return 'Indiquez votre adresse e-mail.';
-                                }
-                                if (!email.contains('@') ||
-                                    !email.contains('.')) {
-                                  return 'Adresse e-mail invalide.';
-                                }
-                                return null;
-                              },
-                            ),
-                            const SizedBox(height: DwaSpacing.sm),
-                            TextFormField(
-                              controller: _passwordController,
-                              obscureText: _obscurePassword,
-                              enableSuggestions: false,
-                              autocorrect: false,
-                              textInputAction: TextInputAction.done,
-                              autofillHints: isSignUp
-                                  ? const [AutofillHints.newPassword]
-                                  : const [AutofillHints.password],
-                              onFieldSubmitted: (_) => _submit(),
-                              decoration: InputDecoration(
-                                labelText: 'Mot de passe',
-                                prefixIcon: const Icon(Icons.lock_outline),
-                                suffixIcon: IconButton(
-                                  tooltip: _obscurePassword
-                                      ? 'Afficher le mot de passe'
-                                      : 'Masquer le mot de passe',
-                                  onPressed: () => setState(
-                                    () => _obscurePassword = !_obscurePassword,
+                              if (isSignUp) ...[
+                                const SizedBox(height: DwaSpacing.xs),
+                                SwitchListTile.adaptive(
+                                  contentPadding: EdgeInsets.zero,
+                                  secondary: const Icon(
+                                    Icons.group_add_outlined,
                                   ),
-                                  icon: Icon(
-                                    _obscurePassword
-                                        ? Icons.visibility_outlined
-                                        : Icons.visibility_off_outlined,
+                                  value: _joinExisting,
+                                  onChanged: (value) =>
+                                      setState(() => _joinExisting = value),
+                                  title: const Text(
+                                    'Rejoindre un foyer existant',
+                                  ),
+                                  subtitle: const Text(
+                                    'Demandez le code à 6 caractères au '
+                                    'responsable du foyer.',
                                   ),
                                 ),
-                              ),
-                              validator: (value) {
-                                final password = value ?? '';
-                                if (password.isEmpty) {
-                                  return 'Indiquez un mot de passe.';
-                                }
-                                if (isSignUp && password.length < 6) {
-                                  return 'Au moins 6 caractères.';
-                                }
-                                return null;
-                              },
-                            ),
-                            if (isSignUp) ...[
-                              const SizedBox(height: DwaSpacing.xs),
-                              SwitchListTile.adaptive(
-                                contentPadding: EdgeInsets.zero,
-                                secondary: const Icon(
-                                  Icons.group_add_outlined,
-                                ),
-                                value: _joinExisting,
-                                onChanged: (value) =>
-                                    setState(() => _joinExisting = value),
-                                title: const Text('Rejoindre un foyer existant'),
-                                subtitle: const Text(
-                                  'Demandez le code à 6 caractères au '
-                                  'responsable du foyer.',
-                                ),
-                              ),
-                              if (_joinExisting)
-                                TextFormField(
-                                  controller: _joinCodeController,
-                                  textCapitalization:
-                                      TextCapitalization.characters,
-                                  textInputAction: TextInputAction.done,
-                                  autocorrect: false,
-                                  onFieldSubmitted: (_) => _submit(),
-                                  decoration: const InputDecoration(
-                                    labelText: 'Code du foyer',
-                                    prefixIcon: Icon(Icons.vpn_key_outlined),
+                                if (_joinExisting)
+                                  TextFormField(
+                                    controller: _joinCodeController,
+                                    textCapitalization:
+                                        TextCapitalization.characters,
+                                    textInputAction: TextInputAction.done,
+                                    autocorrect: false,
+                                    onFieldSubmitted: (_) => _submit(),
+                                    decoration: const InputDecoration(
+                                      labelText: 'Code du foyer',
+                                      prefixIcon: Icon(Icons.vpn_key_outlined),
+                                    ),
+                                    validator: (value) {
+                                      if (!_joinExisting) return null;
+                                      if ((value ?? '').trim().length < 4) {
+                                        return 'Saisissez le code du foyer.';
+                                      }
+                                      return null;
+                                    },
                                   ),
-                                  validator: (value) {
-                                    if (!_joinExisting) return null;
-                                    if ((value ?? '').trim().length < 4) {
-                                      return 'Saisissez le code du foyer.';
-                                    }
-                                    return null;
-                                  },
-                                ),
-                            ],
-                            if (_error != null) ...[
-                              const SizedBox(height: DwaSpacing.md),
-                              Semantics(
-                                liveRegion: true,
-                                child: Container(
-                                  padding: const EdgeInsets.all(DwaSpacing.sm),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.dangerSurface,
-                                    borderRadius:
-                                        BorderRadius.circular(DwaRadius.md),
-                                  ),
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      const Icon(
-                                        Icons.error_outline,
-                                        size: 18,
-                                        color: AppColors.danger,
+                              ],
+                              if (_error != null) ...[
+                                const SizedBox(height: DwaSpacing.md),
+                                Semantics(
+                                  liveRegion: true,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(
+                                      DwaSpacing.sm,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.dangerSurface,
+                                      borderRadius: BorderRadius.circular(
+                                        DwaRadius.md,
                                       ),
-                                      const SizedBox(width: DwaSpacing.xs),
-                                      Expanded(
-                                        child: Text(
-                                          _error!,
-                                          style: theme.textTheme.bodySmall
-                                              ?.copyWith(
-                                            color: AppColors.danger,
+                                    ),
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const Icon(
+                                          Icons.error_outline,
+                                          size: 18,
+                                          color: AppColors.danger,
+                                        ),
+                                        const SizedBox(width: DwaSpacing.xs),
+                                        Expanded(
+                                          child: Text(
+                                            _error!,
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(
+                                                  color: AppColors.danger,
+                                                ),
                                           ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
-                            const SizedBox(height: DwaSpacing.lg),
-                            FilledButton(
-                              onPressed: _loading ? null : _submit,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 4),
-                                child: _loading
-                                    ? const SizedBox(
-                                        width: 20,
-                                        height: 20,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: DwaColors.onPrimary,
+                              ],
+                              const SizedBox(height: DwaSpacing.lg),
+                              FilledButton(
+                                onPressed: _loading ? null : _submit,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 4,
+                                  ),
+                                  child: _loading
+                                      ? const SizedBox(
+                                          width: 20,
+                                          height: 20,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: DwaColors.onPrimary,
+                                          ),
+                                        )
+                                      : Text(
+                                          isSignUp
+                                              ? 'Créer mon compte'
+                                              : 'Se connecter',
                                         ),
-                                      )
-                                    : Text(
-                                        isSignUp
-                                            ? 'Créer mon compte'
-                                            : 'Se connecter',
-                                      ),
+                                ),
                               ),
-                            ),
-                            if (!isSignUp) ...[
-                              const SizedBox(height: DwaSpacing.xxs),
-                              TextButton(
-                                onPressed: _loading ? null : _resetPassword,
-                                child: const Text('Mot de passe oublié ?'),
-                              ),
+                              if (!isSignUp) ...[
+                                const SizedBox(height: DwaSpacing.xxs),
+                                TextButton(
+                                  onPressed: _loading ? null : _resetPassword,
+                                  child: const Text('Mot de passe oublié ?'),
+                                ),
+                              ],
                             ],
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: DwaSpacing.md),
-                    const _AuthDisclaimer(),
-                    const SizedBox(height: DwaSpacing.sm),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(
-                          Icons.lock_outline,
-                          size: 14,
-                          color: DwaColors.inkFaint,
-                        ),
-                        const SizedBox(width: DwaSpacing.xxs),
-                        Flexible(
-                          child: Text(
-                            'Connexion sécurisée par Firebase',
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: DwaColors.inkFaint,
-                            ),
                           ),
                         ),
-                      ],
-                    ),
-                  ],
+                      ),
+                      const SizedBox(height: DwaSpacing.md),
+                      const _AuthDisclaimer(),
+                      const SizedBox(height: DwaSpacing.sm),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            Icons.lock_outline,
+                            size: 14,
+                            color: DwaColors.inkFaint,
+                          ),
+                          const SizedBox(width: DwaSpacing.xxs),
+                          Flexible(
+                            child: Text(
+                              'Connexion sécurisée par Firebase',
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: DwaColors.inkFaint,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -412,7 +425,13 @@ class _AuthHeader extends StatelessWidget {
     final theme = Theme.of(context);
     return Column(
       children: [
-        const DwaBrandMark(size: 64, radius: 20),
+        const DwaIllustrationPlate(
+          kind: DwaIllustrationKind.welcome,
+          caption: 'PL. I · PHARMACIE FAMILIALE',
+          height: 112,
+        ),
+        const SizedBox(height: DwaSpacing.md),
+        const DwaBrandMark(size: 56, radius: 18),
         const SizedBox(height: DwaSpacing.md),
         Text(
           isSignUp ? 'Créer votre foyer' : 'Bon retour sur DwaBox',
@@ -423,7 +442,7 @@ class _AuthHeader extends StatelessWidget {
         Text(
           isSignUp
               ? 'Un compte pour partager l’armoire et le pilulier de la '
-                  'famille en toute sécurité.'
+                    'famille en toute sécurité.'
               : 'Connectez-vous pour retrouver votre armoire familiale.',
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyMedium?.copyWith(
@@ -451,11 +470,7 @@ class _AuthDisclaimer extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
-            Icons.warning_amber,
-            size: 20,
-            color: AppColors.warning,
-          ),
+          const Icon(Icons.warning_amber, size: 20, color: AppColors.warning),
           const SizedBox(width: DwaSpacing.xs),
           Expanded(
             child: Text(
@@ -548,10 +563,7 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Annuler'),
         ),
-        FilledButton(
-          onPressed: _send,
-          child: const Text('Envoyer'),
-        ),
+        FilledButton(onPressed: _send, child: const Text('Envoyer')),
       ],
     );
   }

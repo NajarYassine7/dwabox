@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/dwa_tokens.dart';
+import 'dwa_illustrations.dart';
 
-/// Rounded pine tile with the DwaBox monogram.
+/// Pine tile with the DwaBox monogram and a fine clinical cross stamp.
 ///
-/// Used by the app bar, splash and empty/loading surfaces so the brand is
-/// recognisable without shipping a bitmap asset yet.
+/// Used by the app bar, splash and welcome surfaces so the brand is
+/// recognisable without shipping a bitmap asset.
 class DwaBrandMark extends StatelessWidget {
   const DwaBrandMark({super.key, this.size = 28, this.radius});
 
@@ -15,26 +16,84 @@ class DwaBrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final corner = radius ?? size * 0.3;
+    return SizedBox(
       width: size,
       height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: DwaColors.primary,
-        borderRadius: BorderRadius.circular(radius ?? size * 0.3),
-      ),
-      child: Text(
-        'D',
-        style: TextStyle(
-          color: DwaColors.onPrimary,
-          fontSize: size * 0.52,
-          fontWeight: FontWeight.w700,
-          height: 1,
-          letterSpacing: -0.5,
-        ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: DwaColors.primary,
+              borderRadius: BorderRadius.circular(corner),
+            ),
+          ),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(corner),
+            child: CustomPaint(painter: _BrandMarkPainter()),
+          ),
+          Center(
+            child: Text(
+              'D',
+              style: TextStyle(
+                color: DwaColors.onPrimary,
+                fontFamily: DwaFonts.display,
+                fontSize: size * 0.54,
+                fontWeight: FontWeight.w700,
+                height: 1,
+                letterSpacing: -0.8,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
+}
+
+class _BrandMarkPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.shortestSide < 18) return;
+    final radius = size.shortestSide * 0.22;
+    final inset = RRect.fromRectAndRadius(
+      (Offset.zero & size).deflate(size.shortestSide * 0.08),
+      Radius.circular(radius),
+    );
+    canvas.drawRRect(
+      inset,
+      Paint()
+        ..color = DwaColors.onPrimary.withValues(alpha: 0.24)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.9,
+    );
+    // Tiny apricot clinical cross in the upper-right corner.
+    final crossPaint = Paint()
+      ..color = DwaColors.apricot.withValues(alpha: 0.92)
+      ..style = PaintingStyle.fill;
+    final s = size.shortestSide;
+    final center = Offset(size.width * 0.78, size.height * 0.22);
+    final arm = s * 0.15;
+    final thickness = arm * 0.38;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: center, width: arm, height: thickness),
+        Radius.circular(thickness * 0.4),
+      ),
+      crossPaint,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: center, width: thickness, height: arm),
+        Radius.circular(thickness * 0.4),
+      ),
+      crossPaint..color = DwaColors.onPrimary.withValues(alpha: 0.62),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _BrandMarkPainter oldDelegate) => false;
 }
 
 /// Standard page header: optional overline, title, subtitle and trailing action.
@@ -59,15 +118,25 @@ class DwaPageHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (overline != null) ...[
-          Text(
-            overline!.toUpperCase(),
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: DwaColors.inkFaint,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.9,
-            ),
+          Row(
+            children: [
+              Container(width: 15, height: 1.4, color: DwaColors.editorial),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  overline!.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: DwaColors.editorial,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.05,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 7),
         ],
         Text(
           title,
@@ -92,8 +161,8 @@ class DwaPageHeader extends StatelessWidget {
     final scale = MediaQuery.textScalerOf(context).scale(1);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final stacked = trailing != null &&
-            (constraints.maxWidth < 300 || scale > 1.3);
+        final stacked =
+            trailing != null && (constraints.maxWidth < 300 || scale > 1.3);
         if (stacked) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -142,6 +211,15 @@ class DwaSectionHeader extends StatelessWidget {
         Expanded(
           child: Row(
             children: [
+              Container(
+                width: 3,
+                height: 15,
+                decoration: BoxDecoration(
+                  color: DwaColors.editorial,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(width: 8),
               Flexible(
                 child: Text(
                   title,
@@ -155,11 +233,12 @@ class DwaSectionHeader extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
-                    vertical: 2,
+                    vertical: 1.5,
                   ),
                   decoration: BoxDecoration(
-                    color: DwaColors.surfaceMuted,
-                    borderRadius: BorderRadius.circular(DwaRadius.pill),
+                    color: DwaColors.surface,
+                    borderRadius: BorderRadius.circular(DwaRadius.sm),
+                    border: Border.all(color: DwaColors.border),
                   ),
                   child: Text(
                     '$count',
@@ -179,8 +258,115 @@ class DwaSectionHeader extends StatelessWidget {
   }
 }
 
+/// Editorial card header: accent rule (or folio number), Fraunces title and an
+/// optional trailing action that stacks below the title on narrow / large-text
+/// layouts instead of squeezing it.
+class DwaCardHeader extends StatelessWidget {
+  const DwaCardHeader({
+    super.key,
+    required this.title,
+    this.trailing,
+    this.folio,
+  });
+
+  final String title;
+  final Widget? trailing;
+  final String? folio;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final titleRow = Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        if (folio != null) ...[
+          DwaFolioMark(number: folio!),
+          const SizedBox(width: 8),
+        ] else ...[
+          Container(
+            width: 3,
+            height: 16,
+            decoration: BoxDecoration(
+              color: DwaColors.editorial,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(width: 9),
+        ],
+        Expanded(
+          child: Text(
+            title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleMedium,
+          ),
+        ),
+      ],
+    );
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final stacked =
+            trailing != null && (constraints.maxWidth < 200 || scale > 1.3);
+        if (stacked) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              titleRow,
+              const SizedBox(height: DwaSpacing.xxs),
+              Align(alignment: Alignment.centerRight, child: trailing!),
+            ],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: titleRow),
+            if (trailing != null) ...[
+              const SizedBox(width: DwaSpacing.xs),
+              trailing!,
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Short, non-bouncing fade + upward settle used for empty states and other
+/// surfaces that appear as the result of an action or navigation. Reduced
+/// motion renders the child statically.
+class DwaEntrance extends StatelessWidget {
+  const DwaEntrance({super.key, required this.child, this.offset = 8});
+
+  final Widget child;
+  final double offset;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = DwaMotion.resolve(context, DwaMotion.slow);
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: duration,
+      curve: DwaMotion.curve,
+      child: child,
+      builder: (context, value, child) {
+        return Opacity(
+          opacity: value.clamp(0.0, 1.0),
+          child: Transform.translate(
+            offset: Offset(0, (1 - value) * offset),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+}
+
 /// Flat, bordered surface used for the vast majority of DwaBox content.
-class DwaCard extends StatelessWidget {
+///
+/// Tappable cards receive a very slight press scale so touch feedback feels
+/// tactile without moving the layout or adding shadow.
+class DwaCard extends StatefulWidget {
   const DwaCard({
     super.key,
     required this.child,
@@ -199,18 +385,104 @@ class DwaCard extends StatelessWidget {
   final double? radius;
 
   @override
+  State<DwaCard> createState() => _DwaCardState();
+}
+
+class _DwaCardState extends State<DwaCard> {
+  var _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
-    final content = Padding(padding: padding, child: child);
-    return Card(
-      color: color,
+    final content = Padding(padding: widget.padding, child: widget.child);
+    final card = Card(
+      color: widget.color,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(radius ?? DwaRadius.lg),
-        side: BorderSide(color: borderColor ?? DwaColors.border),
+        borderRadius: BorderRadius.circular(widget.radius ?? DwaRadius.lg),
+        side: BorderSide(color: widget.borderColor ?? DwaColors.border),
       ),
-      child: onTap == null
+      child: widget.onTap == null
           ? content
-          : InkWell(onTap: onTap, child: content),
+          : InkWell(
+              onTap: widget.onTap,
+              onHighlightChanged: (value) {
+                if (value != _pressed) setState(() => _pressed = value);
+              },
+              child: content,
+            ),
+    );
+    if (widget.onTap == null) return card;
+    return AnimatedScale(
+      scale: _pressed ? 0.992 : 1,
+      duration: DwaMotion.resolve(context, DwaMotion.fast),
+      curve: DwaMotion.curve,
+      child: card,
+    );
+  }
+}
+
+/// Shared circular member identifier. Uses the member's stored colour when
+/// present and a readable ink so the same person is recognisable across the
+/// pillbox, agenda and account screens.
+class DwaMemberAvatar extends StatelessWidget {
+  const DwaMemberAvatar({
+    super.key,
+    required this.name,
+    this.colorValue,
+    this.size = 24,
+  });
+
+  final String name;
+  final int? colorValue;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final custom = colorValue == null ? null : Color(colorValue!);
+    final background = custom ?? DwaColors.primarySoft;
+    final foreground = custom == null
+        ? DwaColors.onPrimarySoft
+        : custom.computeLuminance() > 0.55
+        ? DwaColors.ink
+        : Colors.white;
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
+    final label = parts.isEmpty
+        ? 'D'
+        : size >= 36 && parts.length > 1
+        ? '${parts.first.characters.first}${parts[1].characters.first}'
+              .toUpperCase()
+        : parts.first.characters.first.toUpperCase();
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: background,
+        shape: BoxShape.circle,
+        border: custom == null
+            ? null
+            : Border.all(color: DwaColors.surface, width: 1.5),
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Padding(
+          padding: EdgeInsets.all(size * 0.18),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: foreground,
+              fontSize: size * 0.42,
+              fontWeight: FontWeight.w700,
+              height: 1,
+              fontFamily: DwaFonts.body,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -250,18 +522,25 @@ class DwaStatus extends StatelessWidget {
   }
 }
 
-/// Empty state with an optional single primary action.
+/// Empty state with an optional illustrated plate and a single primary action.
+///
+/// Prefer [illustration] over [icon]: each empty state then gets its own
+/// pharmaceutical plate while keeping the same calm card layout.
 class DwaEmptyState extends StatelessWidget {
   const DwaEmptyState({
     super.key,
-    required this.icon,
+    this.icon,
+    this.illustration,
+    this.plateCaption,
     required this.title,
     required this.message,
     this.actionLabel,
     this.onAction,
   });
 
-  final IconData icon;
+  final IconData? icon;
+  final DwaIllustrationKind? illustration;
+  final String? plateCaption;
   final String title;
   final String message;
   final String? actionLabel;
@@ -270,21 +549,40 @@ class DwaEmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
+    return DwaEntrance(
+      child: DwaCard(
+        padding: const EdgeInsets.fromLTRB(
+          DwaSpacing.lg,
+          DwaSpacing.lg,
+          DwaSpacing.lg,
+          DwaSpacing.lg,
+        ),
         child: Column(
           children: [
+            if (illustration != null)
+            DwaIllustrationPlate(
+              kind: illustration!,
+              caption: plateCaption,
+              height: 104,
+            )
+          else
             Container(
               width: 56,
               height: 56,
               decoration: BoxDecoration(
                 color: DwaColors.primarySoft,
                 borderRadius: BorderRadius.circular(DwaRadius.lg),
+                border: Border.all(
+                  color: DwaColors.primary.withValues(alpha: 0.18),
+                ),
               ),
-              child: Icon(icon, size: 26, color: DwaColors.onPrimarySoft),
+              child: Icon(
+                icon ?? Icons.medication_outlined,
+                size: 26,
+                color: DwaColors.onPrimarySoft,
+              ),
             ),
-            const SizedBox(height: DwaSpacing.sm),
+            const SizedBox(height: DwaSpacing.md),
             Text(
               title,
               textAlign: TextAlign.center,
@@ -296,10 +594,11 @@ class DwaEmptyState extends StatelessWidget {
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: DwaColors.inkMuted,
+                height: 1.5,
               ),
             ),
             if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: DwaSpacing.md),
+              const SizedBox(height: DwaSpacing.lg),
               FilledButton(onPressed: onAction, child: Text(actionLabel!)),
             ],
           ],
@@ -424,6 +723,24 @@ class DwaSkeletonBlock extends StatelessWidget {
   }
 }
 
+/// Shared dialog presentation: short native fade/scale, collapsed to zero
+/// when the platform asks for reduced motion.
+Future<T?> showDwaDialog<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool barrierDismissible = true,
+}) {
+  return showDialog<T>(
+    context: context,
+    barrierDismissible: barrierDismissible,
+    animationStyle: AnimationStyle(
+      duration: DwaMotion.resolve(context, DwaMotion.medium),
+      reverseDuration: DwaMotion.resolve(context, DwaMotion.fast),
+    ),
+    builder: builder,
+  );
+}
+
 /// Destructive or neutral confirmation dialog with consistent styling.
 Future<bool> showDwaConfirmDialog(
   BuildContext context, {
@@ -433,7 +750,7 @@ Future<bool> showDwaConfirmDialog(
   String cancelLabel = 'Annuler',
   bool destructive = false,
 }) async {
-  final confirmed = await showDialog<bool>(
+  final confirmed = await showDwaDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
       scrollable: true,
@@ -516,8 +833,9 @@ class _DwaTextInputDialogState extends State<DwaTextInputDialog> {
           validator: (value) => widget.validator(value ?? ''),
           decoration: InputDecoration(
             labelText: widget.label,
-            prefixIcon:
-                widget.prefixIcon == null ? null : Icon(widget.prefixIcon),
+            prefixIcon: widget.prefixIcon == null
+                ? null
+                : Icon(widget.prefixIcon),
           ),
         ),
       ),
@@ -526,10 +844,7 @@ class _DwaTextInputDialogState extends State<DwaTextInputDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Annuler'),
         ),
-        FilledButton(
-          onPressed: _submit,
-          child: Text(widget.confirmLabel),
-        ),
+        FilledButton(onPressed: _submit, child: Text(widget.confirmLabel)),
       ],
     );
   }
